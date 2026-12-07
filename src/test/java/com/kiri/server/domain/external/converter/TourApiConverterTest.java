@@ -158,7 +158,7 @@ class TourApiConverterTest {
         NormalizedContent type2 = TourApiConverter.toNormalizedContent(imageItem("Type2"), null, null, null);
         NormalizedContent unknown = TourApiConverter.toNormalizedContent(imageItem(""), null, null, null);
 
-        assertThat(type1.imageUrl()).isEqualTo("http://tong.visitkorea.or.kr/cms/resource/1.jpg");
+        assertThat(type1.imageUrl()).isEqualTo("https://tong.visitkorea.or.kr/cms/resource/1.jpg");
         assertThat(type1.imageSource()).isEqualTo("한국관광공사 (공공누리 제1유형)");
         assertThat(type3.imageSource()).isEqualTo("한국관광공사 (공공누리 제3유형·변경금지)");
         assertThat(type2.imageUrl()).isNull();
