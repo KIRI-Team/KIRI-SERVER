@@ -25,6 +25,8 @@ public class TourApiConverter {
     private static final Map<String, String> IMAGE_SOURCES = Map.of(
             "Type1", "한국관광공사 (공공누리 제1유형)",
             "Type3", "한국관광공사 (공공누리 제3유형·변경금지)");
+    private static final String HTTP_IMAGE_HOST = "http://tong.visitkorea.or.kr/";
+    private static final String HTTPS_IMAGE_HOST = "https://tong.visitkorea.or.kr/";
     private static final int MAX_ADDRESS_LENGTH = 255;
     private static final int MAX_URL_LENGTH = 500;
     private static final Pattern HREF = Pattern.compile("href\\s*=\\s*[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE);
@@ -82,7 +84,7 @@ public class TourApiConverter {
                 .longitude(item.longitude() != null ? item.longitude() : decimal(text(commonNode, "mapx")))
                 .regionCode(joinRegionCode(item.regionCode(), item.sigunguCode()))
                 .imageUrl(imageSource(item, commonNode) == null ? null
-                        : firstNonNull(item.imageUrl(), text(commonNode, "firstimage")))
+                        : toHttps(firstNonNull(item.imageUrl(), text(commonNode, "firstimage"))))
                 .imageSource(imageSource(item, commonNode))
                 .lclsSystm1(firstNonNull(item.lclsSystm1(), text(commonNode, "lclsSystm1")))
                 .lclsSystm2(firstNonNull(item.lclsSystm2(), text(commonNode, "lclsSystm2")))
@@ -102,6 +104,13 @@ public class TourApiConverter {
         String image = firstNonNull(item.imageUrl(), text(common, "firstimage"));
         String copyrightType = firstNonNull(item.copyrightType(), text(common, "cpyrhtDivCd"));
         return image == null || copyrightType == null ? null : IMAGE_SOURCES.get(copyrightType);
+    }
+
+    // 원본에 http 주소가 섞여 오는데 앱은 http 이미지를 막을 수 있어, https를 지원하는 관광공사 이미지 서버 주소만 바꾼다
+    private static String toHttps(String imageUrl) {
+        return imageUrl != null && imageUrl.startsWith(HTTP_IMAGE_HOST)
+                ? HTTPS_IMAGE_HOST + imageUrl.substring(HTTP_IMAGE_HOST.length())
+                : imageUrl;
     }
 
     public static String toSourceUrl(JsonNode common) {
