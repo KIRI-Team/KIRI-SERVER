@@ -3,6 +3,7 @@ package com.kiri.server.domain.review.servide;
 import com.kiri.server.domain.bucket.entity.BucketItem;
 import com.kiri.server.domain.bucket.enums.BucketStatus;
 import com.kiri.server.domain.family.entity.Family;
+import com.kiri.server.domain.image.event.ImageConfirmedEvent;
 import com.kiri.server.domain.image.event.ImageDeletedEvent;
 import com.kiri.server.domain.image.exception.ImageException;
 import com.kiri.server.domain.image.exception.code.ImageErrorCode;
@@ -40,6 +41,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -770,8 +772,8 @@ class ReviewServiceTest {
     }
 
     @Test
-    @DisplayName("리뷰 작성에 성공하면 pending 이미지 삭제 이벤트를 발행한다")
-    void createReviewPublishesPendingDeletion() {
+    @DisplayName("리뷰 작성 트랜잭션 안에서 일정 행 락보다 먼저 이미지 확정 이벤트를 발행하고 pending 삭제 이벤트는 직접 발행하지 않는다")
+    void createReviewPublishesConfirmedEventsInsideTransaction() {
         ReviewReqDTO.Create request = createRequest();
         stubCreateFlow(schedule, scheduleParticipant);
         when(imageService.confirmUploads(memberId, request.imageKeys()))
@@ -779,13 +781,16 @@ class ReviewServiceTest {
 
         reviewService.createReview(memberId, scheduleId, request);
 
-        verify(eventPublisher).publishEvent(new ImageDeletedEvent(request.imageKeys()));
-        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg")));
+        InOrder inOrder = inOrder(eventPublisher, scheduleRepository);
+        inOrder.verify(eventPublisher).publishEvent(new ImageConfirmedEvent("review/1/image-1.jpg", "user/original/1/image-1.jpg"));
+        inOrder.verify(eventPublisher).publishEvent(new ImageConfirmedEvent("review/1/image-2.jpg", "user/original/1/image-2.jpg"));
+        inOrder.verify(scheduleRepository).findByIdForUpdate(scheduleId);
+        verify(eventPublisher, never()).publishEvent(any(ImageDeletedEvent.class));
     }
 
     @Test
-    @DisplayName("이미지 확정 후 리뷰 저장 트랜잭션이 실패하면 확정된 원본 삭제 이벤트를 발행한다")
-    void createReviewCompensatesWhenTransactionFails() {
+    @DisplayName("리뷰 저장 트랜잭션 콜백이 실행된 뒤 실패하면 원본 삭제는 롤백 리스너에 맡기고 직접 보상하지 않는다")
+    void createReviewDoesNotCompensateWhenTransactionCallbackFails() {
         ReviewReqDTO.Create request = createRequest();
         stubPreCheck(schedule, scheduleParticipant);
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
@@ -799,9 +804,30 @@ class ReviewServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ReviewErrorCode.DUPLICATE_REVIEW);
 
-        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg")));
-        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(request.imageKeys()));
+        verify(eventPublisher).publishEvent(new ImageConfirmedEvent("review/1/image-1.jpg", "user/original/1/image-1.jpg"));
+        verify(eventPublisher).publishEvent(new ImageConfirmedEvent("review/1/image-2.jpg", "user/original/1/image-2.jpg"));
+        verify(eventPublisher, never()).publishEvent(any(ImageDeletedEvent.class));
         verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("리뷰 저장 트랜잭션을 시작하지 못하면 확정된 원본 삭제 이벤트를 직접 발행한다")
+    void createReviewCompensatesWhenTransactionNeverStarts() {
+        ReviewReqDTO.Create request = createRequest();
+        stubPreCheck(schedule, scheduleParticipant);
+        when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
+        when(imageService.confirmUploads(memberId, request.imageKeys()))
+                .thenReturn(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg"));
+        doAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null))
+                .doThrow(new CannotCreateTransactionException("커넥션 획득 실패"))
+                .when(transactionTemplate).execute(any());
+
+        assertThatThrownBy(() -> reviewService.createReview(memberId, scheduleId, request))
+                .isInstanceOf(CannotCreateTransactionException.class);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg")));
+        verify(eventPublisher, never()).publishEvent(any(ImageConfirmedEvent.class));
+        verify(scheduleRepository, never()).findByIdForUpdate(anyLong());
     }
 
     @Test
@@ -819,8 +845,8 @@ class ReviewServiceTest {
     }
 
     @Test
-    @DisplayName("리뷰 수정 트랜잭션이 실패하면 새로 확정한 원본 삭제 이벤트를 발행한다")
-    void updateReviewCompensatesWhenTransactionFails() {
+    @DisplayName("리뷰 수정 트랜잭션 콜백이 실행된 뒤 실패하면 원본 삭제는 롤백 리스너에 맡기고 직접 보상하지 않는다")
+    void updateReviewDoesNotCompensateWhenTransactionCallbackFails() {
         Review review = reviewWrittenBy(memberId);
         ReviewPhoto keptA = photo(1L, review, "user/original/1/a.jpg", 1);
         ReviewReqDTO.Create request = new ReviewReqDTO.Create("수정한 내용", 5, true,
@@ -836,14 +862,38 @@ class ReviewServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ReviewErrorCode.REVIEW_NOT_FOUND);
 
-        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/d.jpg")));
-        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("pending/user/1/d.jpg")));
+        verify(eventPublisher).publishEvent(new ImageConfirmedEvent("pending/user/1/d.jpg", "user/original/1/d.jpg"));
+        verify(eventPublisher, never()).publishEvent(any(ImageDeletedEvent.class));
         verify(reviewPhotoRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("리뷰 수정에 성공하면 새로 확정한 사진의 pending 삭제 이벤트를 발행한다")
-    void updateReviewPublishesPendingDeletion() {
+    @DisplayName("리뷰 수정 트랜잭션을 시작하지 못하면 새로 확정한 원본 삭제 이벤트를 직접 발행한다")
+    void updateReviewCompensatesWhenTransactionNeverStarts() {
+        Review review = reviewWrittenBy(memberId);
+        ReviewPhoto keptA = photo(1L, review, "user/original/1/a.jpg", 1);
+        ReviewReqDTO.Create request = new ReviewReqDTO.Create("수정한 내용", 5, true,
+                List.of("user/original/1/a.jpg", "pending/user/1/d.jpg"));
+
+        when(reviewRepository.findByIdAndScheduleIdWithWriter(reviewId, scheduleId)).thenReturn(Optional.of(review));
+        when(reviewPhotoRepository.findByReview_Id(reviewId)).thenReturn(List.of(keptA));
+        when(imageService.confirmUploads(memberId, List.of("pending/user/1/d.jpg"))).thenReturn(List.of("user/original/1/d.jpg"));
+        doAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null))
+                .doThrow(new CannotCreateTransactionException("커넥션 획득 실패"))
+                .when(transactionTemplate).execute(any());
+
+        assertThatThrownBy(() -> reviewService.updateReview(memberId, scheduleId, reviewId, request))
+                .isInstanceOf(CannotCreateTransactionException.class);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/d.jpg")));
+        verify(eventPublisher, never()).publishEvent(any(ImageConfirmedEvent.class));
+        verify(reviewPhotoRepository, never()).save(any());
+        assertThat(review.getContent()).isNotEqualTo("수정한 내용");
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 트랜잭션 안에서 새로 확정한 사진의 확정 이벤트를 발행하고 pending 삭제 이벤트는 직접 발행하지 않는다")
+    void updateReviewPublishesConfirmedEventInsideTransaction() {
         Review review = reviewWrittenBy(memberId);
         ReviewPhoto keptA = photo(1L, review, "user/original/1/a.jpg", 1);
         ReviewReqDTO.Create request = new ReviewReqDTO.Create("수정한 내용", 5, true,
@@ -855,8 +905,11 @@ class ReviewServiceTest {
 
         reviewService.updateReview(memberId, scheduleId, reviewId, request);
 
-        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("pending/user/1/d.jpg")));
-        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("user/original/1/d.jpg")));
+        InOrder inOrder = inOrder(eventPublisher, reviewRepository);
+        inOrder.verify(reviewRepository).findByIdAndScheduleIdWithWriter(reviewId, scheduleId);
+        inOrder.verify(eventPublisher).publishEvent(new ImageConfirmedEvent("pending/user/1/d.jpg", "user/original/1/d.jpg"));
+        inOrder.verify(reviewRepository).findByIdAndScheduleIdWithWriter(reviewId, scheduleId);
+        verify(eventPublisher, never()).publishEvent(any(ImageDeletedEvent.class));
     }
 
     @Test

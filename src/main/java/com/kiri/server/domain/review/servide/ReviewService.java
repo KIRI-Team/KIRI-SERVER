@@ -2,6 +2,7 @@ package com.kiri.server.domain.review.servide;
 
 import com.kiri.server.domain.bucket.entity.BucketItem;
 import com.kiri.server.domain.bucket.enums.BucketStatus;
+import com.kiri.server.domain.image.event.ImageConfirmedEvent;
 import com.kiri.server.domain.image.event.ImageDeletedEvent;
 import com.kiri.server.domain.image.exception.ImageException;
 import com.kiri.server.domain.image.exception.code.ImageErrorCode;
@@ -43,6 +44,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -68,16 +70,19 @@ public class ReviewService {
 
         List<String> confirmedKeys = imageService.confirmUploads(memberId, dto.imageKeys());
 
-        ReviewResDTO.Create response;
+        AtomicBoolean transactionStarted = new AtomicBoolean(false);
         try {
-            response = transactionTemplate.execute(status -> saveReview(memberId, scheduleId, dto, confirmedKeys));
+            return transactionTemplate.execute(status -> {
+                publishImageConfirmed(dto.imageKeys(), confirmedKeys);
+                transactionStarted.set(true);
+                return saveReview(memberId, scheduleId, dto, confirmedKeys);
+            });
         } catch (RuntimeException e) {
-            publishImageDeleted(confirmedKeys);
+            if (!transactionStarted.get()) {
+                publishImageDeleted(confirmedKeys);
+            }
             throw e;
         }
-
-        publishImageDeleted(dto.imageKeys());
-        return response;
     }
 
     private ReviewResDTO.Create saveReview(Long memberId, Long scheduleId, ReviewReqDTO.Create dto, List<String> confirmedKeys) {
@@ -166,21 +171,22 @@ public class ReviewService {
             confirmedByPending.put(newKeys.get(i), confirmedKeys.get(i));
         }
 
-        ReviewResDTO.Create response;
+        AtomicBoolean transactionStarted = new AtomicBoolean(false);
         try {
-            response = transactionTemplate.execute(status -> {
+            return transactionTemplate.execute(status -> {
+                publishImageConfirmed(newKeys, confirmedKeys);
+                transactionStarted.set(true);
                 Review review = getOwnReview(memberId, scheduleId, reviewId);
                 review.update(dto.content(), dto.starRating(), dto.isRejoinIntended());
                 replacePhotos(review, dto.imageKeys(), confirmedByPending);
                 return ReviewConverter.toCreateResponse(review);
             });
         } catch (RuntimeException e) {
-            publishImageDeleted(confirmedKeys);
+            if (!transactionStarted.get()) {
+                publishImageDeleted(confirmedKeys);
+            }
             throw e;
         }
-
-        publishImageDeleted(newKeys);
-        return response;
     }
 
     @Transactional
@@ -280,6 +286,12 @@ public class ReviewService {
         if (!removedPhotos.isEmpty()) {
             List<String> removedKeys = removedPhotos.stream().map(ReviewPhoto::getImageKey).toList();
             eventPublisher.publishEvent(new ImageDeletedEvent(removedKeys));
+        }
+    }
+
+    private void publishImageConfirmed(List<String> pendingKeys, List<String> confirmedKeys) {
+        for (int i = 0; i < pendingKeys.size(); i++) {
+            eventPublisher.publishEvent(new ImageConfirmedEvent(pendingKeys.get(i), confirmedKeys.get(i)));
         }
     }
 
