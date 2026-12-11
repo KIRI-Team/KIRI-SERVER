@@ -342,12 +342,38 @@ class ImageServiceTest {
     }
 
     @Test
-    @DisplayName("이미지 삭제에 실패해도 예외를 던지지 않는다.")
+    @DisplayName("이미지 삭제에 실패해도 예외를 던지지 않고 재시도 대상으로 기록한다.")
     void deleteImageFailed() {
         when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
                 .thenThrow(SdkClientException.create("연결 실패"));
 
         assertThatCode(() -> imageService.deleteImage(PENDING_KEY)).doesNotThrowAnyException();
+
+        verify(imageDeleteRetryService).recordFailure(PENDING_KEY, "연결 실패");
+    }
+
+    @Test
+    @DisplayName("이미지 삭제에 성공하면 재시도 대상으로 기록하지 않는다.")
+    void deleteImage() {
+        imageService.deleteImage(PENDING_KEY);
+
+        ArgumentCaptor<DeleteObjectRequest> captor = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client).deleteObject(captor.capture());
+        assertThat(captor.getValue().bucket()).isEqualTo(BUCKET);
+        assertThat(captor.getValue().key()).isEqualTo(PENDING_KEY);
+        verifyNoInteractions(imageDeleteRetryService);
+    }
+
+    @Test
+    @DisplayName("deleteObject는 삭제 실패를 기록하지 않고 예외를 그대로 던진다.")
+    void deleteObjectFailed() {
+        when(s3Client.deleteObject(any(DeleteObjectRequest.class)))
+                .thenThrow(SdkClientException.create("연결 실패"));
+
+        assertThatThrownBy(() -> imageService.deleteObject(PENDING_KEY))
+                .isInstanceOf(SdkClientException.class);
+
+        verifyNoInteractions(imageDeleteRetryService);
     }
 
     private HeadObjectResponse head(String contentType, long contentLength) {
