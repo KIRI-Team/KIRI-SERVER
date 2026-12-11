@@ -96,7 +96,7 @@ infra/
 │   └── dev.conf        # dev 서버 설정
 └── terraform/
     ├── bootstrap/      # tfstate 저장용 S3 버킷
-    ├── global/         # 계정 공통 설정 (Budgets, Cost Anomaly Detection)
+    ├── global/         # 계정 공통 설정 (Budgets, Cost Anomaly Detection, 비용 알람 Discord 전달 Lambda)
     ├── envs/
     │   ├── shared/     # 환경 공용 리소스 (GitHub OIDC Provider, 환경별 ECR, Sentry 알림 Lambda)
     │   ├── dev/        # dev 환경 리소스
@@ -320,13 +320,32 @@ sudo tail -n 40 /var/log/cloud-init-output.log
 
 ## 비용 알람 (global)
 
-| 종류 | 알림 조건 |
-|---|---|
-| AWS Budgets (`monthly_budget_usd`) | 실제 사용액 50%, 100% 초과 / 예상 사용액 100% 초과 (크레딧 제외) |
-| Cost Anomaly Detection | 이상 비용 5 USD 이상, 하루 1회 (AWS 기본 모니터 `Default-Services-Monitor`를 import해서 사용) |
+| 종류 | 알림 조건 | 받는 곳 |
+|---|---|---|
+| AWS Budgets (`monthly_budget_usd`) | 실제 사용액 50%, 100% 초과 / 예상 사용액 100% 초과 (크레딧 제외) | 이메일, Discord |
+| Cost Anomaly Detection `kiri-anomaly-alert` | 이상 비용 5 USD 이상, 하루 1회 모아서 | 이메일 (백업) |
+| Cost Anomaly Detection `kiri-anomaly-alert-discord` | 이상 비용 5 USD 이상, 감지 즉시 | Discord |
+
+Cost Anomaly Detection은 AWS 기본 모니터 `Default-Services-Monitor`를 import해서 두 구독이 함께 사용합니다. 즉시(IMMEDIATE) 알림은 SNS 구독자만 지원해서 이메일 구독과 따로 만들었습니다.
 
 > 이메일 수신자는 AWS가 보내는 확인 메일을 승인해야 알림을 받습니다.
 > `alert_emails`에 주소를 추가한 뒤에는 콘솔에서 Active 상태인지 확인합니다.
+
+### Discord 연동
+
+Budgets, Cost Anomaly Detection → SNS `kiri-cost-alert` → Lambda `kiri-cost-alert` → Discord 순서로 전달됩니다.
+
+- 파라미터는 Terraform으로 만들고, 실제 값은 콘솔에서 입력합니다. apply로 파라미터 생성 후 `/kiri/global/cost-alert/DISCORD_WEBHOOK_URL` 값 입력
+- Discord 전송에 실패하면 Lambda 비동기 호출 재시도(최대 2회)가 일어나고, 그래도 실패하면 버려집니다. 재시도 중 같은 알림이 중복될 수 있습니다.
+
+apply 후 테스트 메시지로 확인합니다. (`infra/terraform/global`에서 실행)
+
+```bash
+aws sns publish --topic-arn $(terraform output -raw cost_alert_topic_arn) \
+  --subject 테스트 --message 테스트 --profile kiri --region ap-northeast-2
+```
+
+로그는 CloudWatch `/aws/lambda/kiri-cost-alert`(14일 보관)에서 봅니다.
 
 ## Terraform 작업
 
@@ -354,11 +373,7 @@ terraform apply '-target=aws_ssm_parameter.nginx_basic_auth_user'
 
 이메일 등 민감한 값은 `terraform.tfvars`로 주입하며, git에 올리지 않습니다.
 
-```bash
-cp terraform.tfvars.example terraform.tfvars
-```
-
-`terraform/global/terraform.tfvars`는 AWS에 적용된 값을 조회해서 채웁니다. (Budgets, Cost Explorer는 리전과 무관한 서비스라 `us-east-1`로 조회)
+`infra/terraform/global/terraform.tfvars`를 만들고, 아래 명령으로 AWS에 적용된 값을 조회해서 채웁니다. (Budgets, Cost Explorer는 리전과 무관한 서비스라 `us-east-1`로 조회)
 
 ```bash
 # monthly_budget_usd
