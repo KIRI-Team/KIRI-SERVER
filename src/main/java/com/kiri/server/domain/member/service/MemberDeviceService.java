@@ -23,8 +23,10 @@ public class MemberDeviceService {
 
     @Transactional
     public void registerDevice(Long memberId, MemberDeviceReqDTO.Register dto) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
+
+        memberDeviceRepository.deleteConflictingDevices(memberId, dto.deviceIdentifier(), dto.fcmToken());
 
         MemberDevice memberDevice = memberDeviceRepository.findByMemberAndDeviceIdentifier(member, dto.deviceIdentifier()).orElse(null);
 
@@ -38,7 +40,7 @@ public class MemberDeviceService {
 
     @Transactional
     public void deleteDevice(Long memberId, String deviceIdentifier) {
-        Member member = memberRepository.findById(memberId)
+        Member member = memberRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
 
         MemberDevice memberDevice = memberDeviceRepository.findByMemberAndDeviceIdentifier(member, deviceIdentifier)
