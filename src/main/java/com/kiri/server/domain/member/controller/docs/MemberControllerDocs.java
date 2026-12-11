@@ -650,6 +650,7 @@ public interface MemberControllerDocs {
                     1. Access Token으로 현재 회원을 인증합니다.
                     2. 회원 DB에 저장된 Refresh Token을 삭제합니다.
                     3. 이후 기존 Refresh Token으로는 토큰 재발급을 할 수 없습니다.
+                    4. 회원에게 등록된 기기(FCM) 정보를 모두 삭제해 더 이상 푸시 알림이 가지 않습니다.
                     """
     )
     @ApiResponses(value = {

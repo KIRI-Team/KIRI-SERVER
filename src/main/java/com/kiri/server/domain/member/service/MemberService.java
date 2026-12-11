@@ -18,6 +18,7 @@ import com.kiri.server.domain.member.exception.code.MemberErrorCode;
 import com.kiri.server.domain.member.oauth.AbstractOidcProvider;
 import com.kiri.server.domain.member.oauth.OidcProviderFactory;
 import com.kiri.server.domain.member.oauth.OidcUserInfo;
+import com.kiri.server.domain.member.repository.MemberDeviceRepository;
 import com.kiri.server.domain.member.repository.MemberRepository;
 import com.kiri.server.domain.term.repository.MemberTermRepository;
 import com.kiri.server.global.apiPayload.code.AuthErrorCode;
@@ -37,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberDeviceRepository memberDeviceRepository;
     private final FamilyRepository familyRepository;
     private final MemberTermRepository memberTermRepository;
     private final CharacterRepository characterRepository;
@@ -140,6 +142,7 @@ public class MemberService {
         Member member = memberRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
         member.deleteRefreshToken();
+        memberDeviceRepository.deleteAllByMemberId(memberId);
     }
 
     @Transactional
