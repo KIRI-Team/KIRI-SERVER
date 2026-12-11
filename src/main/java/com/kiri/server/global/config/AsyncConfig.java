@@ -13,7 +13,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.time.Duration;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ThreadPoolExecutor;
 
 @Slf4j
 @EnableAsync
@@ -34,7 +33,7 @@ public class AsyncConfig implements AsyncConfigurer {
                 .awaitTermination(true)
                 .awaitTerminationPeriod(Duration.ofSeconds(30))
                 .build();
-        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setRejectedExecutionHandler((task, pool) -> task.run());
         return executor;
     }
 
