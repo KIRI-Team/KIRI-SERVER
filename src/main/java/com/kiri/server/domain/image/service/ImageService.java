@@ -58,6 +58,7 @@ public class ImageService {
     private final Clock clock;
     @Qualifier("imageConfirmExecutor")
     private final Executor imageConfirmExecutor;
+    private final ImageDeleteRetryService imageDeleteRetryService;
 
     public ImageResDTO.PresignedUrl issuePresignedUrl(Long memberId, ImageReqDTO.PresignedUrl dto) {
         ImageContentType contentType = ImageContentType.from(dto.contentType());
@@ -199,13 +200,18 @@ public class ImageService {
 
     public void deleteImage(String key) {
         try {
-            s3Client.deleteObject(DeleteObjectRequest.builder()
-                    .bucket(s3Properties.bucket())
-                    .key(key)
-                    .build());
+            deleteObject(key);
         } catch (SdkException e) {
             log.warn("이미지 삭제 실패 key={}", key, e);
+            imageDeleteRetryService.recordFailure(key, e.getMessage());
         }
+    }
+
+    public void deleteObject(String key) {
+        s3Client.deleteObject(DeleteObjectRequest.builder()
+                .bucket(s3Properties.bucket())
+                .key(key)
+                .build());
     }
 
     private String extractFileName(Long memberId, String pendingKey) {

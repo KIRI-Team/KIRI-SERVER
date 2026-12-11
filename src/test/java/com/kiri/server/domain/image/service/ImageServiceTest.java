@@ -72,6 +72,9 @@ class ImageServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private ImageDeleteRetryService imageDeleteRetryService;
+
     private ImageService imageService;
 
     // 서명 계산은 네트워크 없이 로컬에서 끝나므로 실제 Presigner 사용
@@ -85,7 +88,7 @@ class ImageServiceTest {
     @BeforeEach
     void setUp() {
         S3Properties properties = new S3Properties("ap-northeast-2", BUCKET, Duration.ofMinutes(5), DataSize.ofMegabytes(10));
-        imageService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, Runnable::run);
+        imageService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, Runnable::run, imageDeleteRetryService);
     }
 
     @Test
@@ -234,7 +237,7 @@ class ImageServiceTest {
         executor.initialize();
         try {
             S3Properties properties = new S3Properties("ap-northeast-2", BUCKET, Duration.ofMinutes(5), DataSize.ofMegabytes(10));
-            ImageService concurrentService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, executor);
+            ImageService concurrentService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, executor, imageDeleteRetryService);
             CountDownLatch allStarted = new CountDownLatch(3);
             when(s3Client.headObject(any(HeadObjectRequest.class))).thenAnswer(invocation -> {
                 allStarted.countDown();
