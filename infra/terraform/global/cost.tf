@@ -15,6 +15,7 @@ resource "aws_budgets_budget" "monthly" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "ACTUAL"
     subscriber_email_addresses = var.alert_emails
+    subscriber_sns_topic_arns  = [aws_sns_topic.cost_alert.arn]
   }
 
   notification {
@@ -23,6 +24,7 @@ resource "aws_budgets_budget" "monthly" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "ACTUAL"
     subscriber_email_addresses = var.alert_emails
+    subscriber_sns_topic_arns  = [aws_sns_topic.cost_alert.arn]
   }
 
   notification {
@@ -31,7 +33,13 @@ resource "aws_budgets_budget" "monthly" {
     threshold_type             = "PERCENTAGE"
     notification_type          = "FORECASTED"
     subscriber_email_addresses = var.alert_emails
+    subscriber_sns_topic_arns  = [aws_sns_topic.cost_alert.arn]
   }
+
+  depends_on = [
+    aws_sns_topic_policy.cost_alert,
+    aws_sns_topic_subscription.cost_alert,
+  ]
 }
 
 # Cost Anomaly Detection
@@ -62,4 +70,28 @@ resource "aws_ce_anomaly_subscription" "team" {
       values        = ["5"]
     }
   }
+}
+
+resource "aws_ce_anomaly_subscription" "discord" {
+  name             = "kiri-anomaly-alert-discord"
+  frequency        = "IMMEDIATE"
+  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+
+  subscriber {
+    type    = "SNS"
+    address = aws_sns_topic.cost_alert.arn
+  }
+
+  threshold_expression {
+    dimension {
+      key           = "ANOMALY_TOTAL_IMPACT_ABSOLUTE"
+      match_options = ["GREATER_THAN_OR_EQUAL"]
+      values        = ["5"]
+    }
+  }
+
+  depends_on = [
+    aws_sns_topic_policy.cost_alert,
+    aws_sns_topic_subscription.cost_alert,
+  ]
 }
