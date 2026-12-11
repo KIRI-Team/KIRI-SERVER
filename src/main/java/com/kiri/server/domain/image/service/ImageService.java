@@ -170,7 +170,8 @@ public class ImageService {
             throw new ImageException(ImageErrorCode.IMAGE_TOO_LARGE);
         }
 
-        String originalKey = ORIGINAL_PREFIX + memberId + "/" + fileName;
+        String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
+        String originalKey = ORIGINAL_PREFIX + memberId + "/" + UUID.randomUUID() + "." + extension;
 
         CopyObjectRequest copyRequest = CopyObjectRequest.builder()
                 .sourceBucket(s3Properties.bucket())

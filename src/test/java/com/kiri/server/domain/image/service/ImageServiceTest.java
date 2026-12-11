@@ -37,8 +37,10 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -57,13 +59,13 @@ class ImageServiceTest {
     private static final String BUCKET = "kiri-test-images";
     private static final String FILE_NAME = "3f2b8c1e-7d4a-4f6b-9a2e-1c5d8e9f0a7b.jpg";
     private static final String PENDING_KEY = "pending/user/1/" + FILE_NAME;
-    private static final String ORIGINAL_KEY = "user/original/1/" + FILE_NAME;
+    private static final String ORIGINAL_JPG_PATTERN = "user/original/1/[0-9a-f-]{36}\\.jpg";
     private static final String FILE_NAME_2 = "8a1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e.png";
     private static final String PENDING_KEY_2 = "pending/user/1/" + FILE_NAME_2;
-    private static final String ORIGINAL_KEY_2 = "user/original/1/" + FILE_NAME_2;
+    private static final String ORIGINAL_PNG_PATTERN = "user/original/1/[0-9a-f-]{36}\\.png";
     private static final String FILE_NAME_3 = "b7e6d5c4-a3b2-4c1d-9e8f-7a6b5c4d3e2f.webp";
     private static final String PENDING_KEY_3 = "pending/user/1/" + FILE_NAME_3;
-    private static final String ORIGINAL_KEY_3 = "user/original/1/" + FILE_NAME_3;
+    private static final String ORIGINAL_WEBP_PATTERN = "user/original/1/[0-9a-f-]{36}\\.webp";
     private static final long MAX_BYTES = DataSize.ofMegabytes(10).toBytes();
 
     @Mock
@@ -151,13 +153,34 @@ class ImageServiceTest {
         verify(s3Client).copyObject(captor.capture());
         CopyObjectRequest copy = captor.getValue();
         assertThat(copy.sourceKey()).isEqualTo(PENDING_KEY);
-        assertThat(copy.destinationKey()).isEqualTo(ORIGINAL_KEY);
+        assertThat(copy.destinationKey())
+                .matches(ORIGINAL_JPG_PATTERN)
+                .isNotEqualTo("user/original/1/" + FILE_NAME);
         assertThat(copy.metadataDirective()).isEqualTo(MetadataDirective.REPLACE);
         assertThat(copy.contentType()).isEqualTo("image/jpeg");
         assertThat(copy.cacheControl()).isEqualTo("max-age=31536000, immutable");
 
-        assertThat(result).containsExactly(ORIGINAL_KEY);
+        assertThat(result).containsExactly(copy.destinationKey());
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @DisplayName("같은 pending 키를 두 번 확정해도 매번 다른 원본 키로 복사한다.")
+    void confirmUploadsGeneratesUniqueOriginalKey() {
+        when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/jpeg", 1024L));
+
+        List<String> first = imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY));
+        List<String> second = imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY));
+
+        assertThat(first.get(0)).matches(ORIGINAL_JPG_PATTERN);
+        assertThat(second.get(0)).matches(ORIGINAL_JPG_PATTERN);
+        assertThat(first.get(0)).isNotEqualTo(second.get(0));
+
+        ArgumentCaptor<CopyObjectRequest> captor = ArgumentCaptor.forClass(CopyObjectRequest.class);
+        verify(s3Client, times(2)).copyObject(captor.capture());
+        assertThat(captor.getAllValues())
+                .extracting(CopyObjectRequest::destinationKey)
+                .containsExactly(first.get(0), second.get(0));
     }
 
     @Test
@@ -167,8 +190,18 @@ class ImageServiceTest {
 
         List<String> result = imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3));
 
-        assertThat(result).containsExactly(ORIGINAL_KEY, ORIGINAL_KEY_2, ORIGINAL_KEY_3);
-        verify(s3Client, times(3)).copyObject(any(CopyObjectRequest.class));
+        assertThat(result).hasSize(3);
+        assertThat(result.get(0)).matches(ORIGINAL_JPG_PATTERN);
+        assertThat(result.get(1)).matches(ORIGINAL_PNG_PATTERN);
+        assertThat(result.get(2)).matches(ORIGINAL_WEBP_PATTERN);
+        ArgumentCaptor<CopyObjectRequest> captor = ArgumentCaptor.forClass(CopyObjectRequest.class);
+        verify(s3Client, times(3)).copyObject(captor.capture());
+        Map<String, String> destinationBySource = captor.getAllValues().stream()
+                .collect(Collectors.toMap(CopyObjectRequest::sourceKey, CopyObjectRequest::destinationKey));
+        assertThat(result).containsExactly(
+                destinationBySource.get(PENDING_KEY),
+                destinationBySource.get(PENDING_KEY_2),
+                destinationBySource.get(PENDING_KEY_3));
     }
 
     @Test
@@ -187,11 +220,15 @@ class ImageServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.IMAGE_NOT_UPLOADED);
 
+        ArgumentCaptor<CopyObjectRequest> copied = ArgumentCaptor.forClass(CopyObjectRequest.class);
+        verify(s3Client, times(2)).copyObject(copied.capture());
         ArgumentCaptor<DeleteObjectRequest> deleted = ArgumentCaptor.forClass(DeleteObjectRequest.class);
         verify(s3Client, times(2)).deleteObject(deleted.capture());
         assertThat(deleted.getAllValues())
                 .extracting(DeleteObjectRequest::key)
-                .containsExactlyInAnyOrder(ORIGINAL_KEY, ORIGINAL_KEY_3);
+                .containsExactlyInAnyOrderElementsOf(copied.getAllValues().stream()
+                        .map(CopyObjectRequest::destinationKey)
+                        .toList());
     }
 
     @Test
@@ -249,7 +286,10 @@ class ImageServiceTest {
 
             List<String> result = concurrentService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3));
 
-            assertThat(result).containsExactly(ORIGINAL_KEY, ORIGINAL_KEY_2, ORIGINAL_KEY_3);
+            assertThat(result).hasSize(3);
+            assertThat(result.get(0)).matches(ORIGINAL_JPG_PATTERN);
+            assertThat(result.get(1)).matches(ORIGINAL_PNG_PATTERN);
+            assertThat(result.get(2)).matches(ORIGINAL_WEBP_PATTERN);
         } finally {
             executor.shutdown();
         }
