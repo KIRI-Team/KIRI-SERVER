@@ -34,9 +34,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -57,33 +59,38 @@ public class ReviewService {
     private final ApplicationEventPublisher eventPublisher;
     private final MemberRepository memberRepository;
     private final NotificationService notificationService;
+    private final TransactionTemplate transactionTemplate;
 
-    @Transactional
     public ReviewResDTO.Create createReview(Long memberId, Long scheduleId, ReviewReqDTO.Create dto) {
         validateNoDuplicateImageKeys(dto.imageKeys());
 
-        Schedule schedule = scheduleRepository.findByIdForUpdate(scheduleId).orElseThrow(() -> new ScheduleException(ScheduleErrorCode.SCHEDULE_NOT_FOUND));
+        transactionTemplate.execute(status -> loadReviewTarget(memberId, scheduleId, false));
 
-        if (schedule.getStatus() == ScheduleStatus.CANCELLED || schedule.getStatus() == ScheduleStatus.NOT_CONFIRMED) {
-            throw new ReviewException(ReviewErrorCode.INVALID_SCHEDULE_STATE);
+        List<String> confirmedKeys = imageService.confirmUploads(memberId, dto.imageKeys());
+
+        ReviewResDTO.Create response;
+        try {
+            response = transactionTemplate.execute(status -> saveReview(memberId, scheduleId, dto, confirmedKeys));
+        } catch (RuntimeException e) {
+            publishImageDeleted(confirmedKeys);
+            throw e;
         }
 
-        ScheduleParticipant scheduleParticipant = scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId).orElseThrow(() -> new ReviewException(ReviewErrorCode.NOT_PARTICIPANT));
+        publishImageDeleted(dto.imageKeys());
+        return response;
+    }
 
-        if (reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(
-                scheduleId,
-                scheduleParticipant.getId()
-        )) {
-            throw new ReviewException(ReviewErrorCode.DUPLICATE_REVIEW);
-        }
+    private ReviewResDTO.Create saveReview(Long memberId, Long scheduleId, ReviewReqDTO.Create dto, List<String> confirmedKeys) {
+        ReviewTarget target = loadReviewTarget(memberId, scheduleId, true);
+        Schedule schedule = target.schedule();
+        ScheduleParticipant scheduleParticipant = target.scheduleParticipant();
 
         Review review = ReviewConverter.toReview(schedule, scheduleParticipant, dto);
 
         reviewRepository.save(review);
 
-        for (int i = 0; i < dto.imageKeys().size(); i++) {
-            String confirmedKey=imageService.confirmUpload(memberId, dto.imageKeys().get(i));
-            ReviewPhoto reviewPhoto = ReviewPhotoConverter.toReviewPhoto(review, confirmedKey, i + 1);
+        for (int i = 0; i < confirmedKeys.size(); i++) {
+            ReviewPhoto reviewPhoto = ReviewPhotoConverter.toReviewPhoto(review, confirmedKeys.get(i), i + 1);
             reviewPhotoRepository.save(reviewPhoto);
         }
 
@@ -114,16 +121,66 @@ public class ReviewService {
         return ReviewConverter.toCreateResponse(review);
     }
 
-    @Transactional
+    private ReviewTarget loadReviewTarget(Long memberId, Long scheduleId, boolean forUpdate) {
+        Schedule schedule = (forUpdate ? scheduleRepository.findByIdForUpdate(scheduleId) : scheduleRepository.findById(scheduleId))
+                .orElseThrow(() -> new ScheduleException(ScheduleErrorCode.SCHEDULE_NOT_FOUND));
+
+        if (schedule.getStatus() == ScheduleStatus.CANCELLED || schedule.getStatus() == ScheduleStatus.NOT_CONFIRMED) {
+            throw new ReviewException(ReviewErrorCode.INVALID_SCHEDULE_STATE);
+        }
+
+        ScheduleParticipant scheduleParticipant = (forUpdate
+                ? scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)
+                : scheduleParticipantRepository.findBySchedule_IdAndMember_Id(scheduleId, memberId))
+                .orElseThrow(() -> new ReviewException(ReviewErrorCode.NOT_PARTICIPANT));
+
+        if (reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(
+                scheduleId,
+                scheduleParticipant.getId()
+        )) {
+            throw new ReviewException(ReviewErrorCode.DUPLICATE_REVIEW);
+        }
+
+        return new ReviewTarget(schedule, scheduleParticipant);
+    }
+
+    private record ReviewTarget(Schedule schedule, ScheduleParticipant scheduleParticipant) {
+    }
+
     public ReviewResDTO.Create updateReview(Long memberId, Long scheduleId, Long reviewId, ReviewReqDTO.Create dto) {
         validateNoDuplicateImageKeys(dto.imageKeys());
 
-        Review review = getOwnReview(memberId, scheduleId, reviewId);
+        List<String> newKeys = transactionTemplate.execute(status -> {
+            Review review = getOwnReview(memberId, scheduleId, reviewId);
+            Set<String> existingKeys = reviewPhotoRepository.findByReview_Id(review.getId()).stream()
+                    .map(ReviewPhoto::getImageKey)
+                    .collect(Collectors.toSet());
+            return dto.imageKeys().stream()
+                    .filter(key -> !existingKeys.contains(key))
+                    .toList();
+        });
 
-        review.update(dto.content(), dto.starRating(), dto.isRejoinIntended());
-        replacePhotos(memberId, review, dto.imageKeys());
+        List<String> confirmedKeys = imageService.confirmUploads(memberId, newKeys);
+        Map<String, String> confirmedByPending = new HashMap<>();
+        for (int i = 0; i < newKeys.size(); i++) {
+            confirmedByPending.put(newKeys.get(i), confirmedKeys.get(i));
+        }
 
-        return ReviewConverter.toCreateResponse(review);
+        ReviewResDTO.Create response;
+        try {
+            response = transactionTemplate.execute(status -> {
+                Review review = getOwnReview(memberId, scheduleId, reviewId);
+                review.update(dto.content(), dto.starRating(), dto.isRejoinIntended());
+                replacePhotos(review, dto.imageKeys(), confirmedByPending);
+                return ReviewConverter.toCreateResponse(review);
+            });
+        } catch (RuntimeException e) {
+            publishImageDeleted(confirmedKeys);
+            throw e;
+        }
+
+        publishImageDeleted(newKeys);
+        return response;
     }
 
     @Transactional
@@ -195,7 +252,7 @@ public class ReviewService {
     }
 
     // 기존 사진은 행을 유지한 채 순서만 갱신 / 새 키만 업로드 확정 / 빠진 사진은 행 삭제 후 커밋 후 S3에서 지움
-    private void replacePhotos(Long memberId, Review review, List<String> imageKeys) {
+    private void replacePhotos(Review review, List<String> imageKeys, Map<String, String> confirmedByPending) {
         Map<String, ReviewPhoto> existingByKey = reviewPhotoRepository.findByReview_Id(review.getId()).stream()
                 .collect(Collectors.toMap(ReviewPhoto::getImageKey, Function.identity()));
         Set<String> requestedKeys = new HashSet<>(imageKeys);
@@ -212,7 +269,10 @@ public class ReviewService {
             if (existing != null) {
                 existing.changeDisplayOrder(i + 1);
             } else {
-                String confirmedKey = imageService.confirmUpload(memberId, key);
+                String confirmedKey = confirmedByPending.get(key);
+                if (confirmedKey == null) {
+                    throw new ImageException(ImageErrorCode.INVALID_IMAGE_KEY);
+                }
                 reviewPhotoRepository.save(ReviewPhotoConverter.toReviewPhoto(review, confirmedKey, i + 1));
             }
         }
@@ -220,6 +280,12 @@ public class ReviewService {
         if (!removedPhotos.isEmpty()) {
             List<String> removedKeys = removedPhotos.stream().map(ReviewPhoto::getImageKey).toList();
             eventPublisher.publishEvent(new ImageDeletedEvent(removedKeys));
+        }
+    }
+
+    private void publishImageDeleted(List<String> imageKeys) {
+        if (!imageKeys.isEmpty()) {
+            eventPublisher.publishEvent(new ImageDeletedEvent(imageKeys));
         }
     }
 }

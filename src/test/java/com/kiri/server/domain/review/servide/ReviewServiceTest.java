@@ -38,7 +38,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -80,6 +83,9 @@ class ReviewServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
     @InjectMocks
     private ReviewService reviewService;
 
@@ -105,6 +111,16 @@ class ReviewServiceTest {
                 .member(Member.builder().id(memberId).build())
                 .status(ParticipantStatus.ACCEPTED)
                 .build();
+
+        lenient().when(transactionTemplate.execute(any()))
+                .thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
+        lenient().when(imageService.confirmUploads(anyLong(), anyList()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+    }
+
+    private void stubPreCheck(Schedule target, ScheduleParticipant participant) {
+        when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(target));
+        when(scheduleParticipantRepository.findBySchedule_IdAndMember_Id(scheduleId, memberId)).thenReturn(Optional.of(participant));
     }
 
     private ReviewReqDTO.Create createRequest() {
@@ -115,6 +131,8 @@ class ReviewServiceTest {
     @DisplayName("리뷰를 정상적으로 작성한다")
     void createReview() {
         ReviewReqDTO.Create request = createRequest();
+
+        stubPreCheck(schedule, scheduleParticipant);
 
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
 
@@ -144,7 +162,7 @@ class ReviewServiceTest {
     void createReviewWithNonExistentSchedule() {
         ReviewReqDTO.Create request = createRequest();
 
-        when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.empty());
+        when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reviewService.createReview(memberId, scheduleId, request))
                 .isInstanceOf(ScheduleException.class)
@@ -153,6 +171,7 @@ class ReviewServiceTest {
 
         verify(reviewRepository, never()).save(any());
         verify(reviewPhotoRepository, never()).save(any());
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
     }
 
     @Test
@@ -160,9 +179,9 @@ class ReviewServiceTest {
     void createReviewWithNonParticipant() {
         ReviewReqDTO.Create request = createRequest();
 
-        when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
+        when(scheduleRepository.findById(scheduleId)).thenReturn(Optional.of(schedule));
 
-        when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.empty());
+        when(scheduleParticipantRepository.findBySchedule_IdAndMember_Id(scheduleId, memberId)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reviewService.createReview(memberId, scheduleId, request))
                 .isInstanceOf(ReviewException.class)
@@ -171,6 +190,7 @@ class ReviewServiceTest {
 
         verify(reviewRepository, never()).save(any());
         verify(reviewPhotoRepository, never()).save(any());
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
     }
 
     @Test
@@ -178,9 +198,7 @@ class ReviewServiceTest {
     void createReviewWithDuplicateReview() {
         ReviewReqDTO.Create request = createRequest();
 
-        when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
-
-        when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
+        stubPreCheck(schedule, scheduleParticipant);
 
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(true);
 
@@ -191,6 +209,7 @@ class ReviewServiceTest {
 
         verify(reviewRepository, never()).save(any());
         verify(reviewPhotoRepository, never()).save(any());
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
     }
 
     @Test
@@ -198,6 +217,7 @@ class ReviewServiceTest {
     void createReviewCompletesSchedule() {
         ReviewReqDTO.Create request = createRequest();
 
+        stubPreCheck(schedule, scheduleParticipant);
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
         when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
@@ -225,11 +245,12 @@ class ReviewServiceTest {
     void createReviewSavesConfirmedImageKey() {
         ReviewReqDTO.Create request = createRequest();
 
+        stubPreCheck(schedule, scheduleParticipant);
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
         when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
-        when(imageService.confirmUpload(memberId, "review/1/image-1.jpg")).thenReturn("user/original/1/image-1.jpg");
-        when(imageService.confirmUpload(memberId, "review/1/image-2.jpg")).thenReturn("user/original/1/image-2.jpg");
+        when(imageService.confirmUploads(memberId, request.imageKeys()))
+                .thenReturn(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg"));
 
         reviewService.createReview(memberId, scheduleId, request);
 
@@ -245,10 +266,9 @@ class ReviewServiceTest {
     void createReviewWithImageConfirmFailure() {
         ReviewReqDTO.Create request = createRequest();
 
-        when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
-        when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
+        stubPreCheck(schedule, scheduleParticipant);
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
-        when(imageService.confirmUpload(memberId, "review/1/image-1.jpg"))
+        when(imageService.confirmUploads(memberId, request.imageKeys()))
                 .thenThrow(new ImageException(ImageErrorCode.IMAGE_NOT_UPLOADED));
 
         assertThatThrownBy(() -> reviewService.createReview(memberId, scheduleId, request))
@@ -256,7 +276,9 @@ class ReviewServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.IMAGE_NOT_UPLOADED);
 
+        verify(scheduleRepository, never()).findByIdForUpdate(anyLong());
         verify(reviewPhotoRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
@@ -271,7 +293,7 @@ class ReviewServiceTest {
                 .isEqualTo(ImageErrorCode.INVALID_IMAGE_KEY);
 
         verify(reviewRepository, never()).save(any());
-        verify(imageService, never()).confirmUpload(anyLong(), anyString());
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
     }
 
     @Test
@@ -281,6 +303,7 @@ class ReviewServiceTest {
 
         ReviewReqDTO.Create request = createRequest();
 
+        stubPreCheck(schedule, scheduleParticipant);
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
         when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
@@ -312,6 +335,7 @@ class ReviewServiceTest {
     }
 
     private void stubCreateFlow(Schedule target, ScheduleParticipant participant) {
+        stubPreCheck(target, participant);
         when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(target));
         when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(participant));
         when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false);
@@ -445,7 +469,7 @@ class ReviewServiceTest {
 
         when(reviewRepository.findByIdAndScheduleIdWithWriter(reviewId, scheduleId)).thenReturn(Optional.of(review));
         when(reviewPhotoRepository.findByReview_Id(reviewId)).thenReturn(List.of(keptA, removedB, keptC));
-        when(imageService.confirmUpload(memberId, "pending/user/1/d.jpg")).thenReturn("user/original/1/d.jpg");
+        when(imageService.confirmUploads(memberId, List.of("pending/user/1/d.jpg"))).thenReturn(List.of("user/original/1/d.jpg"));
 
         reviewService.updateReview(memberId, scheduleId, reviewId, request);
 
@@ -476,7 +500,7 @@ class ReviewServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.INVALID_IMAGE_KEY);
 
-        verify(imageService, never()).confirmUpload(anyLong(), anyString());
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
         verify(reviewPhotoRepository, never()).save(any());
     }
 
@@ -743,5 +767,111 @@ class ReviewServiceTest {
         assertThat(recommendation.getCompletedAt()).isNotNull();
 
         verify(notificationService).createWeeklyMissionCompletedNotifications(recommendation, participant.getMember());
+    }
+
+    @Test
+    @DisplayName("리뷰 작성에 성공하면 pending 이미지 삭제 이벤트를 발행한다")
+    void createReviewPublishesPendingDeletion() {
+        ReviewReqDTO.Create request = createRequest();
+        stubCreateFlow(schedule, scheduleParticipant);
+        when(imageService.confirmUploads(memberId, request.imageKeys()))
+                .thenReturn(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg"));
+
+        reviewService.createReview(memberId, scheduleId, request);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(request.imageKeys()));
+        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg")));
+    }
+
+    @Test
+    @DisplayName("이미지 확정 후 리뷰 저장 트랜잭션이 실패하면 확정된 원본 삭제 이벤트를 발행한다")
+    void createReviewCompensatesWhenTransactionFails() {
+        ReviewReqDTO.Create request = createRequest();
+        stubPreCheck(schedule, scheduleParticipant);
+        when(scheduleRepository.findByIdForUpdate(scheduleId)).thenReturn(Optional.of(schedule));
+        when(scheduleParticipantRepository.findBySchedule_IdAndMember_IdForUpdate(scheduleId, memberId)).thenReturn(Optional.of(scheduleParticipant));
+        when(reviewRepository.existsBySchedule_IdAndScheduleParticipant_Id(scheduleId, scheduleParticipantId)).thenReturn(false, true);
+        when(imageService.confirmUploads(memberId, request.imageKeys()))
+                .thenReturn(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg"));
+
+        assertThatThrownBy(() -> reviewService.createReview(memberId, scheduleId, request))
+                .isInstanceOf(ReviewException.class)
+                .extracting("errorCode")
+                .isEqualTo(ReviewErrorCode.DUPLICATE_REVIEW);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/image-1.jpg", "user/original/1/image-2.jpg")));
+        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(request.imageKeys()));
+        verify(reviewRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("이미지 확정은 비잠금 사전 검증 후, 일정 행 락을 잡기 전에 실행한다")
+    void createReviewConfirmsImagesBeforeLock() {
+        ReviewReqDTO.Create request = createRequest();
+        stubCreateFlow(schedule, scheduleParticipant);
+
+        reviewService.createReview(memberId, scheduleId, request);
+
+        InOrder inOrder = inOrder(scheduleRepository, imageService);
+        inOrder.verify(scheduleRepository).findById(scheduleId);
+        inOrder.verify(imageService).confirmUploads(memberId, request.imageKeys());
+        inOrder.verify(scheduleRepository).findByIdForUpdate(scheduleId);
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 트랜잭션이 실패하면 새로 확정한 원본 삭제 이벤트를 발행한다")
+    void updateReviewCompensatesWhenTransactionFails() {
+        Review review = reviewWrittenBy(memberId);
+        ReviewPhoto keptA = photo(1L, review, "user/original/1/a.jpg", 1);
+        ReviewReqDTO.Create request = new ReviewReqDTO.Create("수정한 내용", 5, true,
+                List.of("user/original/1/a.jpg", "pending/user/1/d.jpg"));
+
+        when(reviewRepository.findByIdAndScheduleIdWithWriter(reviewId, scheduleId))
+                .thenReturn(Optional.of(review), Optional.empty());
+        when(reviewPhotoRepository.findByReview_Id(reviewId)).thenReturn(List.of(keptA));
+        when(imageService.confirmUploads(memberId, List.of("pending/user/1/d.jpg"))).thenReturn(List.of("user/original/1/d.jpg"));
+
+        assertThatThrownBy(() -> reviewService.updateReview(memberId, scheduleId, reviewId, request))
+                .isInstanceOf(ReviewException.class)
+                .extracting("errorCode")
+                .isEqualTo(ReviewErrorCode.REVIEW_NOT_FOUND);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("user/original/1/d.jpg")));
+        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("pending/user/1/d.jpg")));
+        verify(reviewPhotoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정에 성공하면 새로 확정한 사진의 pending 삭제 이벤트를 발행한다")
+    void updateReviewPublishesPendingDeletion() {
+        Review review = reviewWrittenBy(memberId);
+        ReviewPhoto keptA = photo(1L, review, "user/original/1/a.jpg", 1);
+        ReviewReqDTO.Create request = new ReviewReqDTO.Create("수정한 내용", 5, true,
+                List.of("user/original/1/a.jpg", "pending/user/1/d.jpg"));
+
+        when(reviewRepository.findByIdAndScheduleIdWithWriter(reviewId, scheduleId)).thenReturn(Optional.of(review));
+        when(reviewPhotoRepository.findByReview_Id(reviewId)).thenReturn(List.of(keptA));
+        when(imageService.confirmUploads(memberId, List.of("pending/user/1/d.jpg"))).thenReturn(List.of("user/original/1/d.jpg"));
+
+        reviewService.updateReview(memberId, scheduleId, reviewId, request);
+
+        verify(eventPublisher).publishEvent(new ImageDeletedEvent(List.of("pending/user/1/d.jpg")));
+        verify(eventPublisher, never()).publishEvent(new ImageDeletedEvent(List.of("user/original/1/d.jpg")));
+    }
+
+    @Test
+    @DisplayName("작성자가 아니면 이미지를 확정하지 않고 수정을 거부한다")
+    void updateReviewByNonWriterDoesNotConfirmImages() {
+        Long familyMemberId = 2L;
+        when(reviewRepository.findByIdAndScheduleIdWithWriter(reviewId, scheduleId)).thenReturn(Optional.of(reviewWrittenBy(memberId)));
+        when(memberRepository.findById(familyMemberId))
+                .thenReturn(Optional.of(Member.builder().id(familyMemberId).family(family).build()));
+
+        assertThatThrownBy(() -> reviewService.updateReview(familyMemberId, scheduleId, reviewId, createRequest()))
+                .isInstanceOf(ReviewException.class)
+                .extracting("errorCode")
+                .isEqualTo(ReviewErrorCode.NOT_REVIEW_WRITER);
+
+        verify(imageService, never()).confirmUploads(anyLong(), anyList());
     }
 }

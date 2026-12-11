@@ -10,6 +10,7 @@ import com.kiri.server.domain.image.exception.code.ImageErrorCode;
 import com.kiri.server.global.s3.S3Properties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -27,8 +28,14 @@ import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignReques
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +56,8 @@ public class ImageService {
     private final S3Properties s3Properties;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    @Qualifier("imageConfirmExecutor")
+    private final Executor imageConfirmExecutor;
 
     public ImageResDTO.PresignedUrl issuePresignedUrl(Long memberId, ImageReqDTO.PresignedUrl dto) {
         ImageContentType contentType = ImageContentType.from(dto.contentType());
@@ -123,8 +132,36 @@ public class ImageService {
         return ImageConverter.toPresignedUrl(presigned.url().toString(), imageKey, expiresAt);
     }
 
-    public String confirmUpload(Long memberId, String pendingKey) {
-        String fileName = extractFileName(memberId, pendingKey);
+    public List<String> confirmUploads(Long memberId, List<String> pendingKeys) {
+        List<String> fileNames = pendingKeys.stream()
+                .map(pendingKey -> extractFileName(memberId, pendingKey))
+                .toList();
+
+        List<CompletableFuture<String>> futures = IntStream.range(0, pendingKeys.size())
+                .mapToObj(i -> CompletableFuture.supplyAsync(
+                        () -> copyToOriginal(memberId, pendingKeys.get(i), fileNames.get(i)), imageConfirmExecutor))
+                .toList();
+
+        List<String> originalKeys = new ArrayList<>();
+        ImageException failure = null;
+        for (CompletableFuture<String> future : futures) {
+            try {
+                originalKeys.add(future.join());
+            } catch (CompletionException e) {
+                if (failure == null) {
+                    failure = toImageException(e.getCause());
+                }
+            }
+        }
+
+        if (failure != null) {
+            originalKeys.forEach(this::deleteImage);
+            throw failure;
+        }
+        return originalKeys;
+    }
+
+    private String copyToOriginal(Long memberId, String pendingKey, String fileName) {
         HeadObjectResponse head = headObject(pendingKey);
 
         ImageContentType contentType = ImageContentType.from(head.contentType());
@@ -150,8 +187,14 @@ public class ImageService {
             throw new ImageException(ImageErrorCode.STORAGE_ERROR, e);
         }
 
-        eventPublisher.publishEvent(new ImageConfirmedEvent(pendingKey, originalKey));
         return originalKey;
+    }
+
+    private ImageException toImageException(Throwable cause) {
+        if (cause instanceof ImageException imageException) {
+            return imageException;
+        }
+        return new ImageException(ImageErrorCode.STORAGE_ERROR, cause);
     }
 
     public void deleteImage(String key) {

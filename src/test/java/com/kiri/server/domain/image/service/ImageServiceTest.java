@@ -2,7 +2,6 @@ package com.kiri.server.domain.image.service;
 
 import com.kiri.server.domain.image.dto.ImageReqDTO;
 import com.kiri.server.domain.image.dto.ImageResDTO;
-import com.kiri.server.domain.image.event.ImageConfirmedEvent;
 import com.kiri.server.domain.image.exception.ImageException;
 import com.kiri.server.domain.image.exception.code.ImageErrorCode;
 import com.kiri.server.global.s3.S3Properties;
@@ -16,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.util.unit.DataSize;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -36,12 +36,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -54,6 +58,12 @@ class ImageServiceTest {
     private static final String FILE_NAME = "3f2b8c1e-7d4a-4f6b-9a2e-1c5d8e9f0a7b.jpg";
     private static final String PENDING_KEY = "pending/user/1/" + FILE_NAME;
     private static final String ORIGINAL_KEY = "user/original/1/" + FILE_NAME;
+    private static final String FILE_NAME_2 = "8a1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e.png";
+    private static final String PENDING_KEY_2 = "pending/user/1/" + FILE_NAME_2;
+    private static final String ORIGINAL_KEY_2 = "user/original/1/" + FILE_NAME_2;
+    private static final String FILE_NAME_3 = "b7e6d5c4-a3b2-4c1d-9e8f-7a6b5c4d3e2f.webp";
+    private static final String PENDING_KEY_3 = "pending/user/1/" + FILE_NAME_3;
+    private static final String ORIGINAL_KEY_3 = "user/original/1/" + FILE_NAME_3;
     private static final long MAX_BYTES = DataSize.ofMegabytes(10).toBytes();
 
     @Mock
@@ -75,7 +85,7 @@ class ImageServiceTest {
     @BeforeEach
     void setUp() {
         S3Properties properties = new S3Properties("ap-northeast-2", BUCKET, Duration.ofMinutes(5), DataSize.ofMegabytes(10));
-        imageService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock);
+        imageService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, Runnable::run);
     }
 
     @Test
@@ -128,11 +138,11 @@ class ImageServiceTest {
     }
 
     @Test
-    @DisplayName("업로드를 확정하면 user/original로 메타데이터를 교체해 복사하고 이벤트를 발행한다.")
-    void confirmUpload() {
+    @DisplayName("업로드를 확정하면 user/original로 메타데이터를 교체해 복사하고 확정 이벤트는 발행하지 않는다.")
+    void confirmUploads() {
         when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/jpg", 1024L));
 
-        String result = imageService.confirmUpload(MEMBER_ID, PENDING_KEY);
+        List<String> result = imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY));
 
         ArgumentCaptor<CopyObjectRequest> captor = ArgumentCaptor.forClass(CopyObjectRequest.class);
         verify(s3Client).copyObject(captor.capture());
@@ -143,8 +153,103 @@ class ImageServiceTest {
         assertThat(copy.contentType()).isEqualTo("image/jpeg");
         assertThat(copy.cacheControl()).isEqualTo("max-age=31536000, immutable");
 
-        assertThat(result).isEqualTo(ORIGINAL_KEY);
-        verify(eventPublisher).publishEvent(new ImageConfirmedEvent(PENDING_KEY, ORIGINAL_KEY));
+        assertThat(result).containsExactly(ORIGINAL_KEY);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @DisplayName("여러 장을 확정하면 요청 순서대로 원본 키를 돌려준다.")
+    void confirmUploadsKeepsOrder() {
+        when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/png", 1024L));
+
+        List<String> result = imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3));
+
+        assertThat(result).containsExactly(ORIGINAL_KEY, ORIGINAL_KEY_2, ORIGINAL_KEY_3);
+        verify(s3Client, times(3)).copyObject(any(CopyObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("한 장이라도 실패하면 복사된 원본을 지우고 실패한 키의 에러 코드로 실패한다.")
+    void confirmUploadsPartialFailure() {
+        when(s3Client.headObject(any(HeadObjectRequest.class))).thenAnswer(invocation -> {
+            HeadObjectRequest request = invocation.getArgument(0);
+            if (request.key().equals(PENDING_KEY_2)) {
+                throw NoSuchKeyException.builder().statusCode(404).build();
+            }
+            return head("image/jpeg", 1024L);
+        });
+
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3)))
+                .isInstanceOf(ImageException.class)
+                .extracting("errorCode")
+                .isEqualTo(ImageErrorCode.IMAGE_NOT_UPLOADED);
+
+        ArgumentCaptor<DeleteObjectRequest> deleted = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(s3Client, times(2)).deleteObject(deleted.capture());
+        assertThat(deleted.getAllValues())
+                .extracting(DeleteObjectRequest::key)
+                .containsExactlyInAnyOrder(ORIGINAL_KEY, ORIGINAL_KEY_3);
+    }
+
+    @Test
+    @DisplayName("여러 키가 실패하면 요청 순서상 먼저인 키의 에러 코드로 실패한다.")
+    void confirmUploadsFirstFailureWins() {
+        when(s3Client.headObject(any(HeadObjectRequest.class))).thenAnswer(invocation -> {
+            HeadObjectRequest request = invocation.getArgument(0);
+            if (request.key().equals(PENDING_KEY_2)) {
+                return head("image/jpeg", MAX_BYTES + 1);
+            }
+            if (request.key().equals(PENDING_KEY_3)) {
+                throw NoSuchKeyException.builder().statusCode(404).build();
+            }
+            return head("image/jpeg", 1024L);
+        });
+
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3)))
+                .isInstanceOf(ImageException.class)
+                .extracting("errorCode")
+                .isEqualTo(ImageErrorCode.IMAGE_TOO_LARGE);
+
+        verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    @DisplayName("잘못된 키가 하나라도 섞이면 S3를 호출하지 않고 IMAGE400_2로 실패한다.")
+    void confirmUploadsInvalidKeyAmongMany() {
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID,
+                List.of(PENDING_KEY, "pending/user/2/" + FILE_NAME, PENDING_KEY_3)))
+                .isInstanceOf(ImageException.class)
+                .extracting("errorCode")
+                .isEqualTo(ImageErrorCode.INVALID_IMAGE_KEY);
+
+        verifyNoInteractions(s3Client, eventPublisher);
+    }
+
+    @Test
+    @DisplayName("여러 장의 Head·Copy를 동시에 실행한다.")
+    void confirmUploadsRunsConcurrently() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(3);
+        executor.setMaxPoolSize(3);
+        executor.initialize();
+        try {
+            S3Properties properties = new S3Properties("ap-northeast-2", BUCKET, Duration.ofMinutes(5), DataSize.ofMegabytes(10));
+            ImageService concurrentService = new ImageService(s3Client, s3Presigner, properties, eventPublisher, clock, executor);
+            CountDownLatch allStarted = new CountDownLatch(3);
+            when(s3Client.headObject(any(HeadObjectRequest.class))).thenAnswer(invocation -> {
+                allStarted.countDown();
+                if (!allStarted.await(5, TimeUnit.SECONDS)) {
+                    throw SdkClientException.create("동시에 실행되지 않음");
+                }
+                return head("image/jpeg", 1024L);
+            });
+
+            List<String> result = concurrentService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY, PENDING_KEY_2, PENDING_KEY_3));
+
+            assertThat(result).containsExactly(ORIGINAL_KEY, ORIGINAL_KEY_2, ORIGINAL_KEY_3);
+        } finally {
+            executor.shutdown();
+        }
     }
 
     @ParameterizedTest
@@ -157,8 +262,8 @@ class ImageServiceTest {
             "pending/user/1/3f2b8c1e-7d4a-4f6b-9a2e-1c5d8e9f0a7b.gif",
             "pending/user/1/"
     })
-    void confirmUploadInvalidKey(String key) {
-        assertThatThrownBy(() -> imageService.confirmUpload(MEMBER_ID, key))
+    void confirmUploadsInvalidKey(String key) {
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(key)))
                 .isInstanceOf(ImageException.class)
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.INVALID_IMAGE_KEY);
@@ -168,11 +273,11 @@ class ImageServiceTest {
 
     @Test
     @DisplayName("업로드되지 않은 키면 IMAGE404_1로 실패한다.")
-    void confirmUploadNotUploaded() {
+    void confirmUploadsNotUploaded() {
         when(s3Client.headObject(any(HeadObjectRequest.class)))
                 .thenThrow(NoSuchKeyException.builder().statusCode(404).build());
 
-        assertThatThrownBy(() -> imageService.confirmUpload(MEMBER_ID, PENDING_KEY))
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY)))
                 .isInstanceOf(ImageException.class)
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.IMAGE_NOT_UPLOADED);
@@ -182,22 +287,35 @@ class ImageServiceTest {
 
     @Test
     @DisplayName("S3 조회 중 404 외의 오류가 나면 IMAGE500_1로 실패한다.")
-    void confirmUploadHeadError() {
+    void confirmUploadsHeadError() {
         when(s3Client.headObject(any(HeadObjectRequest.class)))
                 .thenThrow(S3Exception.builder().statusCode(503).build());
 
-        assertThatThrownBy(() -> imageService.confirmUpload(MEMBER_ID, PENDING_KEY))
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY)))
                 .isInstanceOf(ImageException.class)
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.STORAGE_ERROR);
     }
 
     @Test
+    @DisplayName("저장된 객체의 Content-Type을 지원하지 않으면 복사하지 않고 IMAGE400_1로 실패한다.")
+    void confirmUploadsUnsupportedType() {
+        when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/gif", 1024L));
+
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY)))
+                .isInstanceOf(ImageException.class)
+                .extracting("errorCode")
+                .isEqualTo(ImageErrorCode.UNSUPPORTED_CONTENT_TYPE);
+
+        verify(s3Client, never()).copyObject(any(CopyObjectRequest.class));
+    }
+
+    @Test
     @DisplayName("저장된 객체가 최대 용량을 넘으면 복사하지 않고 IMAGE400_3으로 실패한다.")
-    void confirmUploadTooLarge() {
+    void confirmUploadsTooLarge() {
         when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/jpeg", MAX_BYTES + 1));
 
-        assertThatThrownBy(() -> imageService.confirmUpload(MEMBER_ID, PENDING_KEY))
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY)))
                 .isInstanceOf(ImageException.class)
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.IMAGE_TOO_LARGE);
@@ -207,12 +325,12 @@ class ImageServiceTest {
 
     @Test
     @DisplayName("복사에 실패하면 IMAGE500_1로 실패하고 이벤트를 발행하지 않는다.")
-    void confirmUploadCopyFailed() {
+    void confirmUploadsCopyFailed() {
         when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(head("image/jpeg", 1024L));
         when(s3Client.copyObject(any(CopyObjectRequest.class)))
                 .thenThrow(SdkClientException.create("연결 실패"));
 
-        assertThatThrownBy(() -> imageService.confirmUpload(MEMBER_ID, PENDING_KEY))
+        assertThatThrownBy(() -> imageService.confirmUploads(MEMBER_ID, List.of(PENDING_KEY)))
                 .isInstanceOf(ImageException.class)
                 .extracting("errorCode")
                 .isEqualTo(ImageErrorCode.STORAGE_ERROR);

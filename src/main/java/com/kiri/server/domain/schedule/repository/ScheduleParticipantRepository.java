@@ -22,6 +22,8 @@ public interface ScheduleParticipantRepository extends JpaRepository<SchedulePar
     @Query("SELECT p FROM ScheduleParticipant p LEFT JOIN FETCH p.member WHERE p.schedule.id = :scheduleId ORDER BY p.id")
     List<ScheduleParticipant> findAllWithMemberByScheduleId(@Param("scheduleId") Long scheduleId);
 
+    Optional<ScheduleParticipant> findBySchedule_IdAndMember_Id(Long scheduleId, Long memberId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM ScheduleParticipant p WHERE p.schedule.id = :scheduleId AND p.member.id = :memberId")
     Optional<ScheduleParticipant> findBySchedule_IdAndMember_IdForUpdate(@Param("scheduleId") Long scheduleId,

@@ -14,7 +14,7 @@ public class ImageDeletedEventListener {
     private final ImageService imageService;
 
     @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void deleteImages(ImageDeletedEvent event) {
         event.imageKeys().forEach(imageService::deleteImage);
     }
