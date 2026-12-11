@@ -17,6 +17,7 @@ import com.kiri.server.domain.member.exception.MemberException;
 import com.kiri.server.domain.member.oauth.AbstractOidcProvider;
 import com.kiri.server.domain.member.oauth.OidcProviderFactory;
 import com.kiri.server.domain.member.oauth.OidcUserInfo;
+import com.kiri.server.domain.member.repository.MemberDeviceRepository;
 import com.kiri.server.domain.member.repository.MemberRepository;
 import com.kiri.server.domain.term.repository.MemberTermRepository;
 import com.kiri.server.global.apiPayload.code.AuthErrorCode;
@@ -60,6 +61,9 @@ class MemberServiceTest {
 
     @Mock
     private MemberRepository memberRepository;
+
+    @Mock
+    private MemberDeviceRepository memberDeviceRepository;
 
     @Mock
     private MemberTermRepository memberTermRepository;
@@ -541,6 +545,7 @@ class MemberServiceTest {
 
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(member).deleteRefreshToken();
+        verify(memberDeviceRepository).deleteAllByMemberId(memberId);
     }
 
     @Test
@@ -557,6 +562,7 @@ class MemberServiceTest {
                 .isEqualTo(MemberErrorCode.NOT_FOUND);
 
         verify(memberRepository).findByIdForUpdate(memberId);
+        verify(memberDeviceRepository, never()).deleteAllByMemberId(anyLong());
     }
 
     @Test
