@@ -33,10 +33,9 @@ public interface QuestionControllerDocs {
                     - answer: 내 답변 내용 (답변 전이면 null)
 
                     ## 동작 방식
-                    1. 인증된 회원이 존재하는지 확인합니다. 없으면 404(MEMBER404_1)를 반환합니다.
-                    2. 가족에 속하지 않은 회원이면 에러 없이 hasFamily: false로 응답합니다.
-                    3. 가족에게 오늘 배정된 질문이 없으면 404(QUESTION404_1)를 반환합니다.
-                    4. 내 답변이 있으면 answer와 isAnswered: true를 함께 반환합니다.
+                    1. 가족에 속하지 않은 회원이면 에러 없이 hasFamily: false로 응답합니다.
+                    2. 가족에게 오늘 배정된 질문이 없으면 404(QUESTION404_1)를 반환합니다.
+                    3. 내 답변이 있으면 answer와 isAnswered: true를 함께 반환합니다.
                     """
     )
     @ApiResponses(value = {
@@ -126,7 +125,7 @@ public interface QuestionControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "오늘 배정된 질문이 없음(QUESTION404_1) / 토큰의 회원이 존재하지 않음(MEMBER404_1)",
+                    description = "오늘 배정된 질문이 없음(QUESTION404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -135,14 +134,6 @@ public interface QuestionControllerDocs {
                                               "isSuccess": false,
                                               "code": "QUESTION404_1",
                                               "message": "오늘의 질문이 존재하지 않습니다.",
-                                              "result": null
-                                            }
-                                            """),
-                                    @ExampleObject(name = "회원 없음", value = """
-                                            {
-                                              "isSuccess": false,
-                                              "code": "MEMBER404_1",
-                                              "message": "존재하지 않는 회원입니다.",
                                               "result": null
                                             }
                                             """)
@@ -176,11 +167,10 @@ public interface QuestionControllerDocs {
                        - answer 검증 실패: result에 { "answer": "에러 메시지" } 형태로 담깁니다.
                        - Body 형식 오류: result에 "요청 Body 형식이 잘못되었습니다."가 담깁니다.
                        - questionId 타입 오류: result는 null입니다.
-                    2. 인증된 회원이 존재하는지 확인합니다. 없으면 404(MEMBER404_1)를 반환합니다.
-                    3. 질문이 없거나 내 가족에게 배정된 질문이 아니면 404(QUESTION404_2)를 반환합니다.
-                    4. 오늘 배정된 질문이 아니면 400(QUESTION400_1)을 반환합니다.
-                    5. 내 답변이 있으면 수정하고, 없으면 새로 작성합니다.
-                    6. 같은 회원의 첫 작성 요청이 동시에 들어오면 하나만 저장되고 나머지는 409(QUESTION409_1)를 반환합니다.
+                    2. 질문이 없거나 내 가족에게 배정된 질문이 아니면 404(QUESTION404_2)를 반환합니다.
+                    3. 오늘 배정된 질문이 아니면 400(QUESTION400_1)을 반환합니다.
+                    4. 내 답변이 있으면 수정하고, 없으면 새로 작성합니다.
+                    5. 같은 회원의 첫 작성 요청이 동시에 들어오면 하나만 저장되고 나머지는 409(QUESTION409_1)를 반환합니다.
                        다시 요청하면 저장된 답변을 수정하므로 정상 처리됩니다.
                     """
     )
@@ -292,7 +282,7 @@ public interface QuestionControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "질문이 없거나 내 가족의 질문이 아님(QUESTION404_2) / 토큰의 회원이 존재하지 않음(MEMBER404_1)",
+                    description = "질문이 없거나 내 가족의 질문이 아님(QUESTION404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -301,14 +291,6 @@ public interface QuestionControllerDocs {
                                               "isSuccess": false,
                                               "code": "QUESTION404_2",
                                               "message": "질문이 존재하지 않습니다.",
-                                              "result": null
-                                            }
-                                            """),
-                                    @ExampleObject(name = "회원 없음", value = """
-                                            {
-                                              "isSuccess": false,
-                                              "code": "MEMBER404_1",
-                                              "message": "존재하지 않는 회원입니다.",
                                               "result": null
                                             }
                                             """)
@@ -360,10 +342,9 @@ public interface QuestionControllerDocs {
                       - answer: 답변 내용 (답변 전이면 null)
 
                     ## 동작 방식
-                    1. 인증된 회원이 존재하는지 확인합니다. 없으면 404(MEMBER404_1)를 반환합니다.
-                    2. 질문이 없거나 내 가족에게 배정된 질문이 아니면 404(QUESTION404_2)를 반환합니다.
-                    3. 아직 공개되지 않은 미래 날짜의 질문이면 404(QUESTION404_2)를 반환합니다.
-                    4. 가족 구성원 전체와 각자의 답변 여부를 반환합니다.
+                    1. 질문이 없거나 내 가족에게 배정된 질문이 아니면 404(QUESTION404_2)를 반환합니다.
+                    2. 아직 공개되지 않은 미래 날짜의 질문이면 404(QUESTION404_2)를 반환합니다.
+                    3. 가족 구성원 전체와 각자의 답변 여부를 반환합니다.
                     """
     )
     @ApiResponses(value = {
@@ -450,7 +431,7 @@ public interface QuestionControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "질문이 없거나 내 가족의 질문이 아니거나 아직 공개되지 않음(QUESTION404_2) / 토큰의 회원이 존재하지 않음(MEMBER404_1)",
+                    description = "질문이 없거나 내 가족의 질문이 아니거나 아직 공개되지 않음(QUESTION404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -459,14 +440,6 @@ public interface QuestionControllerDocs {
                                               "isSuccess": false,
                                               "code": "QUESTION404_2",
                                               "message": "질문이 존재하지 않습니다.",
-                                              "result": null
-                                            }
-                                            """),
-                                    @ExampleObject(name = "회원 없음", value = """
-                                            {
-                                              "isSuccess": false,
-                                              "code": "MEMBER404_1",
-                                              "message": "존재하지 않는 회원입니다.",
                                               "result": null
                                             }
                                             """)
@@ -495,10 +468,9 @@ public interface QuestionControllerDocs {
                     ## 동작 방식
                     1. path의 memberId가 숫자가 아니면 400(COMMON400_1)을 반환합니다.
                     2. 자기 자신을 찌르면 400(QUESTION400_2)을 반환합니다.
-                    3. 인증된 회원이 존재하는지 확인합니다. 없으면 404(MEMBER404_1)를 반환합니다.
-                    4. 가족에 속하지 않은 회원이면 403(QUESTION403_1)을 반환합니다.
-                    5. 대상이 없는 회원이거나 내 가족 구성원이 아니면 404(QUESTION404_3)를 반환합니다.
-                    6. 오늘 이미 찌른 구성원이면 409(QUESTION409_2)를 반환합니다. 같은 요청이 동시에 들어와도 하나만 저장되고 나머지는 같은 409를 반환합니다.
+                    3. 가족에 속하지 않은 회원이면 403(QUESTION403_1)을 반환합니다.
+                    4. 대상이 없는 회원이거나 내 가족 구성원이 아니면 404(QUESTION404_3)를 반환합니다.
+                    5. 오늘 이미 찌른 구성원이면 409(QUESTION409_2)를 반환합니다. 같은 요청이 동시에 들어와도 하나만 저장되고 나머지는 같은 409를 반환합니다.
                     """
     )
     @ApiResponses(value = {
@@ -596,7 +568,7 @@ public interface QuestionControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "대상이 없거나 내 가족 구성원이 아님(QUESTION404_3) / 토큰의 회원이 존재하지 않음(MEMBER404_1)",
+                    description = "대상이 없거나 내 가족 구성원이 아님(QUESTION404_3)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -605,14 +577,6 @@ public interface QuestionControllerDocs {
                                               "isSuccess": false,
                                               "code": "QUESTION404_3",
                                               "message": "찌를 수 있는 가족 구성원이 아닙니다.",
-                                              "result": null
-                                            }
-                                            """),
-                                    @ExampleObject(name = "회원 없음", value = """
-                                            {
-                                              "isSuccess": false,
-                                              "code": "MEMBER404_1",
-                                              "message": "존재하지 않는 회원입니다.",
                                               "result": null
                                             }
                                             """)
