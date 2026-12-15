@@ -180,21 +180,6 @@ public interface MissionControllerDocs {
                                     )
                             }
                     )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "토큰의 회원이 존재하지 않음(MEMBER404_1)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "MEMBER404_1",
-                                      "message": "존재하지 않는 회원입니다.",
-                                      "result": null
-                                    }
-                                    """)
-                    )
             )
     })
     ApiResponse<MissionResDTO.Feed> getFeed(
