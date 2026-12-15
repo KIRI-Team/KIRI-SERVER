@@ -836,6 +836,7 @@ public interface ScheduleControllerDocs {
 
                     ## 응답 규칙
                     - missionTitle, missionDescription: 일정에 연결된 미션의 제목과 설명. 미션이 숨김·취소 상태여도 반환하며, 연결된 미션이 없으면 null입니다.
+                    - missionDescription은 미션 상세의 description과 같은 규칙으로 최대 90자까지 줄여서 내려줍니다.
                     - date: yyyy-MM-dd, time: HH:mm
                     - status: 화면 표시용 일정 상태
                       - SCHEDULED: 약속 예정 (응답 대기 / 미확정)

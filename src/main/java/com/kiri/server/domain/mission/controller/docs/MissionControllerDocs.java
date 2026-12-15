@@ -209,6 +209,7 @@ public interface MissionControllerDocs {
                     공개 중(ACTIVE)이거나 기간이 끝난(ENDED) 미션만 조회할 수 있고, 나머지 상태는 404를 반환합니다.
 
                     ## 값 규칙
+                    - description은 화면 3줄 기준으로 최대 90자까지 줄여서 내려줍니다. 앞에서부터 문장 단위로 자르고, 문장 중간에서 끊기는 설명은 미리 만들어 둔 AI 요약을 내려줍니다. 요약이 아직 없으면 어절 단위로 자른 뒤 '…'를 붙입니다.
                     - imageUrl이 null이면 기본 이미지를 사용합니다. imageSource는 이미지가 있을 때만 내려갑니다.
                     - price는 0이면 무료, null이면 정보 없음입니다.
                     - openingTime·closingTime은 미션 값이 없으면 장소 운영시간을 사용하고, 둘 다 없으면 null입니다.
