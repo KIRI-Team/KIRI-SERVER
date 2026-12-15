@@ -21,14 +21,14 @@ public interface MemberControllerDocs {
             summary = "소셜 로그인 API",
             description = """
                     # 소셜 로그인
-                    카카오/구글 ID Token(OIDC)와 nonce를 검증해 회원을 확인하고, 신규 회원이면 계정을 생성한 뒤 서버 토큰(access·refresh)을 발급합니다.
+                    카카오/구글/애플 ID Token(OIDC)와 nonce를 검증해 회원을 확인하고, 신규 회원이면 계정을 생성한 뒤 서버 토큰(access·refresh)을 발급합니다.
                     
                     ## 요청 형식
                     - **Header**
                         - Content-Type: application/json
                     - **Body**
                         - socialProvider : 소셜 로그인 제공자 ('KAKAO' / 'GOOGLE' / 'APPLE')
-                        - socialProviderToken : Google 또는 Kakao에서 발급한 ID Token(OIDC)
+                        - socialProviderToken : Google, Kakao 또는 Apple에서 발급한 ID Token(OIDC)
                         - nonce : 소셜 로그인 요청 시 사용한 nonce
                     
                     ## 동작 방식
@@ -387,7 +387,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -531,9 +531,7 @@ public interface MemberControllerDocs {
                                                 "isSuccess": false,
                                                 "code": "COMMON400_1",
                                                 "message": "잘못된 요청입니다.",
-                                                "result": {
-                                                    "familyRole": "유효하지 않은 가족 역할입니다."
-                                                }
+                                                "result": "요청 Body 형식이 잘못되었습니다."
                                             }
                                             """
                                     )
@@ -573,7 +571,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -705,7 +703,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -780,7 +778,7 @@ public interface MemberControllerDocs {
                                     value = """
                                     {
                                         "isSuccess": true,
-                                        "code": "MEMBER200_2",
+                                        "code": "MEMBER200_3",
                                         "message": "회원 탈퇴가 완료되었습니다.",
                                         "result": null
                                     }
@@ -822,7 +820,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -841,6 +839,22 @@ public interface MemberControllerDocs {
                                         "isSuccess": false,
                                         "code": "MEMBER404_1",
                                         "message": "존재하지 않는 회원입니다.",
+                                        "result": null
+                                    }
+                                    """
+                            )
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "409",
+                    description = "인증 통과 후 동시 요청 등으로 이미 탈퇴 처리된 경우 (일반 재요청은 AUTH401_1)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                        "isSuccess": false,
+                                        "code": "MEMBER409_2",
+                                        "message": "이미 탈퇴한 회원입니다.",
                                         "result": null
                                     }
                                     """
@@ -932,7 +946,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
