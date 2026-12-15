@@ -135,21 +135,10 @@ public interface BucketControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 조회할 수 없는 미션(MISSION404_1)",
+                    description = "없거나 조회할 수 없는 미션(MISSION404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "미션 없음",
                                             value = """
@@ -391,21 +380,6 @@ public interface BucketControllerDocs {
                                     }
                                     """)
                     )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "MEMBER404_1",
-                                      "message": "존재하지 않는 회원입니다.",
-                                      "result": null
-                                    }
-                                    """)
-                    )
             )
     })
     ApiResponse<BucketResDTO.FamilyBuckets> getFamilyBuckets(
@@ -523,21 +497,10 @@ public interface BucketControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 버킷 항목(BUCKET404_1)",
+                    description = "없거나 다른 가족의 버킷 항목(BUCKET404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "버킷 항목 없음",
                                             value = """
