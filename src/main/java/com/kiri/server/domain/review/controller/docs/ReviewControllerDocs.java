@@ -494,21 +494,10 @@ public interface ReviewControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 일정이 존재하지 않는 경우",
+                    description = "일정이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
-                                                        "result": null
-                                                    }
-                                            """
-                                    ),
                                     @ExampleObject(
                                             name = "일정 없음",
                                             value = """
@@ -797,7 +786,7 @@ public interface ReviewControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "리뷰, 사용자, 업로드된 이미지가 존재하지 않는 경우",
+                    description = "리뷰, 업로드된 이미지가 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -808,17 +797,6 @@ public interface ReviewControllerDocs {
                                                         "isSuccess": false,
                                                         "code": "REVIEW404_1",
                                                         "message": "존재하지 않는 리뷰입니다.",
-                                                        "result": null
-                                                    }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
                                                         "result": null
                                                     }
                                                     """
@@ -1004,7 +982,7 @@ public interface ReviewControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "리뷰나 사용자가 존재하지 않는 경우",
+                    description = "리뷰가 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -1015,17 +993,6 @@ public interface ReviewControllerDocs {
                                                         "isSuccess": false,
                                                         "code": "REVIEW404_1",
                                                         "message": "존재하지 않는 리뷰입니다.",
-                                                        "result": null
-                                                    }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
                                                         "result": null
                                                     }
                                                     """
@@ -1105,15 +1072,24 @@ public interface ReviewControllerDocs {
                     description = "요청 형식 오류 (reviewPhotoId 누락, scheduleId가 숫자가 아님)",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "COMMON400_1",
-                                        "message": "잘못된 요청입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
+                            examples = {
+                                    @ExampleObject(name = "reviewPhotoId 누락", value = """
+                                            {
+                                                "isSuccess": false,
+                                                "code": "COMMON400_1",
+                                                "message": "잘못된 요청입니다.",
+                                                "result": { "reviewPhotoId": "대표사진으로 지정할 사진 ID를 입력해주세요." }
+                                            }
+                                            """),
+                                    @ExampleObject(name = "scheduleId가 숫자가 아님", value = """
+                                            {
+                                                "isSuccess": false,
+                                                "code": "COMMON400_1",
+                                                "message": "잘못된 요청입니다.",
+                                                "result": null
+                                            }
+                                            """)
+                            }
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -1150,7 +1126,7 @@ public interface ReviewControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "일정, 회원 또는 리뷰 사진이 존재하지 않는 경우",
+                    description = "일정 또는 리뷰 사진이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -1172,17 +1148,6 @@ public interface ReviewControllerDocs {
                                                         "isSuccess": false,
                                                         "code": "SCHEDULE404_2",
                                                         "message": "존재하지 않는 일정입니다.",
-                                                        "result": null
-                                                    }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
                                                         "result": null
                                                     }
                                                     """
