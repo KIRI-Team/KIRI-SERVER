@@ -551,6 +551,14 @@ public interface ScheduleCommandControllerDocs {
                                               "result": null
                                             }
                                             """),
+                                    @ExampleObject(name = "운영기간 밖", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "SCHEDULE400_3",
+                                              "message": "행사 운영기간 안의 날짜만 선택할 수 있습니다.",
+                                              "result": null
+                                            }
+                                            """),
                                     @ExampleObject(name = "초대 대상 오류", value = """
                                             {
                                               "isSuccess": false,
@@ -703,7 +711,7 @@ public interface ScheduleCommandControllerDocs {
                                             {
                                               "isSuccess": false,
                                               "code": "AUTH401_2",
-                                              "message": "토큰이 만료되었습니다",
+                                              "message": "토큰이 만료되었습니다.",
                                               "result": null
                                             }
                                             """)

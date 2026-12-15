@@ -334,7 +334,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -549,7 +549,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -746,7 +746,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
