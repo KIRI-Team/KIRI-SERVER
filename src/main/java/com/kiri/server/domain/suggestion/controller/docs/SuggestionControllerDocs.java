@@ -27,12 +27,15 @@ public interface SuggestionControllerDocs {
                     - **Header**
                         - Authorization: Bearer {Access_Token}
                         - Content-Type: application/json
+                    - **Body**
+                        - content: 건의 내용 (필수, 최대 500자)
+                        - imageKey: 첨부 이미지의 S3 객체 Key (선택)
                     
                     ## 동작 방식
                     1. Access Token을 통해 인증된 사용자를 확인합니다.
                     2. 요청으로 전달된 건의 내용을 검증합니다.
                     3. 인증된 사용자와 건의 내용을 연결하여 건의 정보를 생성합니다.
-                    4. 첨부 이미지 URL이 존재하면 함께 저장합니다.
+                    4. imageKey(첨부 이미지의 S3 객체 Key)가 존재하면 함께 저장합니다.
                     5. 생성된 건의 ID를 반환합니다.
                     """
     )
@@ -48,7 +51,7 @@ public interface SuggestionControllerDocs {
                                         "code": "SUGGESTION201_1",
                                         "message": "건의 작성에 성공했습니다.",
                                         "result": {
-                                            "suggestionId": 1,
+                                            "suggestionId": 1
                                         }
                                     }
                                     """
@@ -124,28 +127,12 @@ public interface SuggestionControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "사용자가 존재하지 않는 경우",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

@@ -133,7 +133,7 @@ public interface TermControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "존재하지 않는 약관(TERM404_1) / 토큰의 회원이 존재하지 않음(MEMBER404_1)",
+                    description = "존재하지 않는 약관(TERM404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -179,7 +179,7 @@ public interface TermControllerDocs {
                     앱 실행 시 약관 동의 화면 노출 여부 판단 및 약관 화면 복원에 사용합니다.
 
                     ## 동작 방식
-                    1. 인증된 회원이 존재하는지 확인합니다. 없으면 404(MEMBER404_1)를 반환합니다.
+                    1. 인증된 회원을 확인합니다.
                     2. 현재 버전에 동의하지 않은 필수 약관이 하나도 없으면 termsAgreed를 true로 반환합니다.
                     3. agreements는 전체 약관 기준으로 반환합니다.
                        동의 이력이 없거나, 미동의했거나, 개정 전 버전에 동의한 약관은 isAgreed가 false입니다.
@@ -218,21 +218,6 @@ public interface TermControllerDocs {
                                       "isSuccess": false,
                                       "code": "AUTH401_2",
                                       "message": "토큰이 만료되었습니다.",
-                                      "result": null
-                                    }
-                                    """)
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "토큰의 회원이 존재하지 않음 (탈퇴 등)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "MEMBER404_1",
-                                      "message": "존재하지 않는 회원입니다.",
                                       "result": null
                                     }
                                     """)

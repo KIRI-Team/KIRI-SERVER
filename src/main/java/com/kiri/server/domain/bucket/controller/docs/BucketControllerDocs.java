@@ -25,6 +25,7 @@ public interface BucketControllerDocs {
                     ## 요청 형식
                     - 헤더: Authorization: Bearer {JWT 토큰}
                     - Path: missionId
+                    - Query: kiriPickId (선택)
                     - Body: 없음
 
                     로그인한 회원 본인의 버킷리스트에 미션을 저장합니다. 버킷 항목은 회원별로 저장되고,
@@ -62,7 +63,7 @@ public interface BucketControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "missionId 형식 오류(COMMON400_1)",
+                    description = "missionId·kiriPickId 형식 오류(COMMON400_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -109,7 +110,7 @@ public interface BucketControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -134,21 +135,10 @@ public interface BucketControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 조회할 수 없는 미션(MISSION404_1)",
+                    description = "없거나 조회할 수 없는 미션(MISSION404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "미션 없음",
                                             value = """
@@ -368,7 +358,7 @@ public interface BucketControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -386,21 +376,6 @@ public interface BucketControllerDocs {
                                       "isSuccess": false,
                                       "code": "BUCKET403_1",
                                       "message": "가족공간에 소속된 회원만 이용할 수 있습니다.",
-                                      "result": null
-                                    }
-                                    """)
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "MEMBER404_1",
-                                      "message": "존재하지 않는 회원입니다.",
                                       "result": null
                                     }
                                     """)
@@ -497,7 +472,7 @@ public interface BucketControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -522,21 +497,10 @@ public interface BucketControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 버킷 항목(BUCKET404_1)",
+                    description = "없거나 다른 가족의 버킷 항목(BUCKET404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "버킷 항목 없음",
                                             value = """

@@ -334,7 +334,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -369,21 +369,10 @@ public interface ScheduleControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 일정(SCHEDULE404_2)",
+                    description = "없거나 다른 가족의 일정(SCHEDULE404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "일정 없음",
                                             value = """
@@ -549,7 +538,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -574,21 +563,10 @@ public interface ScheduleControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 일정(SCHEDULE404_2)",
+                    description = "없거나 다른 가족의 일정(SCHEDULE404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "일정 없음",
                                             value = """
@@ -746,7 +724,7 @@ public interface ScheduleControllerDocs {
                                                     {
                                                       "isSuccess": false,
                                                       "code": "AUTH401_2",
-                                                      "message": "토큰이 만료되었습니다",
+                                                      "message": "토큰이 만료되었습니다.",
                                                       "result": null
                                                     }
                                                     """
@@ -771,21 +749,10 @@ public interface ScheduleControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 일정(SCHEDULE404_2)",
+                    description = "없거나 다른 가족의 일정(SCHEDULE404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "일정 없음",
                                             value = """
@@ -975,21 +942,10 @@ public interface ScheduleControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 일정(SCHEDULE404_2)",
+                    description = "없거나 다른 가족의 일정(SCHEDULE404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                      "isSuccess": false,
-                                                      "code": "MEMBER404_1",
-                                                      "message": "존재하지 않는 회원입니다.",
-                                                      "result": null
-                                                    }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "일정 없음",
                                             value = """

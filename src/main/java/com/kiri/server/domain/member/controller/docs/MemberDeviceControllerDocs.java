@@ -35,9 +35,10 @@ public interface MemberDeviceControllerDocs {
                     
                     ## 동작 방식
                     1. Access Token으로 현재 회원을 인증합니다.
-                    2. 회원의 기존 디바이스 정보를 조회합니다.
-                    3. 동일한 deviceIdentifier가 존재하면 FCM Token과 Device Type을 갱신합니다.
-                    4. 존재하지 않으면 새로운 디바이스 정보를 저장합니다.
+                    2. 다른 회원이 같은 deviceIdentifier로 등록했거나, 같은 FCM Token으로 등록된 다른 기기 정보가 있으면 삭제합니다.
+                    3. 회원의 기존 디바이스 정보를 조회합니다.
+                    4. 동일한 deviceIdentifier가 존재하면 FCM Token과 Device Type을 갱신합니다.
+                    5. 존재하지 않으면 새로운 디바이스 정보를 저장합니다.
                     """
     )
     @ApiResponses(value = {
@@ -139,29 +140,12 @@ public interface MemberDeviceControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -254,7 +238,7 @@ public interface MemberDeviceControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -264,7 +248,7 @@ public interface MemberDeviceControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "회원 또는 디바이스 없음",
+                    description = "해당 deviceIdentifier로 등록된 디바이스 없음",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -275,17 +259,6 @@ public interface MemberDeviceControllerDocs {
                                                         "isSuccess": false,
                                                         "code": "MEMBER_DEVICE404_1",
                                                         "message": "등록된 기기를 찾을 수 없습니다.",
-                                                        "result": null
-                                                    }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
                                                         "result": null
                                                     }
                                                     """

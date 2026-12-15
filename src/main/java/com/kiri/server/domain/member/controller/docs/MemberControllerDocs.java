@@ -21,19 +21,19 @@ public interface MemberControllerDocs {
             summary = "소셜 로그인 API",
             description = """
                     # 소셜 로그인
-                    카카오/구글 ID Token(OIDC)와 nonce를 검증해 회원을 확인하고, 신규 회원이면 계정을 생성한 뒤 서버 토큰(access·refresh)을 발급합니다.
+                    카카오/구글/애플 ID Token(OIDC)와 nonce를 검증해 회원을 확인하고, 신규 회원이면 계정을 생성한 뒤 서버 토큰(access·refresh)을 발급합니다.
                     
                     ## 요청 형식
                     - **Header**
                         - Content-Type: application/json
                     - **Body**
                         - socialProvider : 소셜 로그인 제공자 ('KAKAO' / 'GOOGLE' / 'APPLE')
-                        - socialProviderToken : Google 또는 Kakao에서 발급한 ID Token(OIDC)
+                        - socialProviderToken : Google, Kakao 또는 Apple에서 발급한 ID Token(OIDC)
                         - nonce : 소셜 로그인 요청 시 사용한 nonce
                     
                     ## 동작 방식
                     1. socialProviderToken의 서명, issuer, audience, expiration, nonce를 검증합니다.
-                    2. socialProvider와 socialProviderToken로 기존 회원을 조회합니다.
+                    2. 검증된 토큰의 회원 식별값(sub)과 socialProvider로 기존 회원을 조회합니다.
                     3. 기존 회원이면 로그인을 진행합니다.
                     4. 회원이 없으면 신규 회원을 생성한 후 로그인합니다.
                     5. Access Token, Refresh Token, termsAgreed를 반환합니다.
@@ -387,30 +387,13 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
                                     )
                             }
                             )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "409",
@@ -531,9 +514,7 @@ public interface MemberControllerDocs {
                                                 "isSuccess": false,
                                                 "code": "COMMON400_1",
                                                 "message": "잘못된 요청입니다.",
-                                                "result": {
-                                                    "familyRole": "유효하지 않은 가족 역할입니다."
-                                                }
+                                                "result": "요청 Body 형식이 잘못되었습니다."
                                             }
                                             """
                                     )
@@ -573,29 +554,12 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -705,29 +669,12 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -780,7 +727,7 @@ public interface MemberControllerDocs {
                                     value = """
                                     {
                                         "isSuccess": true,
-                                        "code": "MEMBER200_2",
+                                        "code": "MEMBER200_3",
                                         "message": "회원 탈퇴가 완료되었습니다.",
                                         "result": null
                                     }
@@ -822,7 +769,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -831,16 +778,15 @@ public interface MemberControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
+                    responseCode = "409",
+                    description = "인증 통과 후 동시 요청 등으로 이미 탈퇴 처리된 경우 (일반 재요청은 AUTH401_1)",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
+                            examples = @ExampleObject(value = """
                                     {
                                         "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
+                                        "code": "MEMBER409_2",
+                                        "message": "이미 탈퇴한 회원입니다.",
                                         "result": null
                                     }
                                     """
@@ -932,7 +878,7 @@ public interface MemberControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """

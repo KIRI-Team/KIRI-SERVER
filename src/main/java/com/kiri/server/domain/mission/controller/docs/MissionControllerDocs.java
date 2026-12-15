@@ -40,6 +40,11 @@ public interface MissionControllerDocs {
                     - isFree / maxPrice: 무료만 또는 최대 가격 이하. isFree가 true면 maxPrice는 무시합니다.
                     - 가격·운영시간 정보가 없는 미션은 필터에서 제외하지 않습니다.
 
+                    ## 끼리 픽
+                    - 운영자가 노출 중인 끼리 픽 미션은 첫 페이지(cursor 없음) 맨 앞에 운영자 순서대로 나오고, 이후 페이지 목록에서는 중복되지 않습니다. 필터에 맞지 않는 픽 미션은 나오지 않습니다.
+                    - 끼리 픽으로 노출된 카드는 kiriPick(kiriPickId·headline·description·imageUrl)이 채워지고, 일반 카드는 null입니다.
+                    - 끼리 픽 카드를 버킷에 저장할 때는 kiriPickId를 함께 보내 주세요.
+
                     ## 페이지
                     첫 조회는 cursor 없이 요청하고, 다음 조회부터 응답의 nextCursor를 넣습니다. hasNext가 false면 마지막입니다.
                     """
@@ -68,7 +73,8 @@ public interface MissionControllerDocs {
                                             "startDate": null,
                                             "endDate": null,
                                             "price": 0,
-                                            "distance": 2.4
+                                            "distance": 2.4,
+                                            "kiriPick": null
                                           }
                                         ],
                                         "nextCursor": 130,
@@ -173,21 +179,6 @@ public interface MissionControllerDocs {
                                                     """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "토큰의 회원이 존재하지 않음(MEMBER404_1)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "MEMBER404_1",
-                                      "message": "존재하지 않는 회원입니다.",
-                                      "result": null
-                                    }
-                                    """)
                     )
             )
     })
@@ -645,16 +636,13 @@ public interface MissionControllerDocs {
                     ## 요청 형식
                     - **Header**
                         - Authorization: Bearer {Access_Token}
-                        - Content-Type: application/json
 
                     ## 동작 방식
                     1. Access Token을 검증하여 로그인한 회원의 memberId를 확인합니다.
                     2. memberId를 통해 탈퇴하지 않은 회원을 조회합니다.
-                    3. 조회한 회원이 속한 가족 정보를 확인합니다.
-                    4. 해당 가족의 FamilyMissionRecommendation 목록을 추천 순위(recommendationRank) 오름차순으로 조회합니다.
-                    5. 각 추천 정보와 연결된 Mission 정보를 가져옵니다.
-                    6. 조회한 정보를 MissionResDTO.Recommendation으로 변환합니다.
-                    7. 추천 미션을 응답으로 내보냅니다.
+                    3. 조회한 회원이 속한 가족 정보를 확인합니다. 가족공간에 속하지 않았으면 404(FAMILY404_1)입니다.
+                    4. 해당 가족의 이번 주(현재 기간) 추천 미션 1개를 조회하고, 연결된 Mission 정보를 응답으로 변환합니다.
+                    5. 이번 주 추천 미션이 아직 없으면 result는 null입니다.
                     """
     )
     @ApiResponses(value = {
@@ -663,22 +651,38 @@ public interface MissionControllerDocs {
                     description = "조회 성공",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": true,
-                                      "code": "MISSION200_3",
-                                      "message": "주간 미션 조회 성공",
-                                      "result": {
-                                        "missionId": 1,
-                                        "title": "가족과 함께 산책하기",
-                                        "description": "가족과 함께 가까운 공원을 산책해 보세요.",
-                                        "category": "OUTDOOR",
-                                        "imageUrl": "https://example.com/mission1.png",
-                                        "recommendationReason": "가족 구성원들의 야외 활동 선호도가 높아요.",
-                                        "score": 0.9234567890
-                                      }
-                                    }
-                                    """)
+                            examples = {
+                                    @ExampleObject(
+                                            name = "추천 미션 있음",
+                                            value = """
+                                                    {
+                                                      "isSuccess": true,
+                                                      "code": "MISSION200_3",
+                                                      "message": "주간 미션 조회 성공",
+                                                      "result": {
+                                                        "missionId": 1,
+                                                        "title": "가족과 함께 산책하기",
+                                                        "description": "가족과 함께 가까운 공원을 산책해 보세요.",
+                                                        "category": "OUTDOOR",
+                                                        "imageUrl": "https://example.com/mission1.png",
+                                                        "recommendationReason": "가족 구성원들의 야외 활동 선호도가 높아요.",
+                                                        "score": 0.9234567890
+                                                      }
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "이번 주 추천 없음",
+                                            value = """
+                                                    {
+                                                      "isSuccess": true,
+                                                      "code": "MISSION200_3",
+                                                      "message": "주간 미션 조회 성공",
+                                                      "result": null
+                                                    }
+                                                    """
+                                    )
+                            }
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -715,7 +719,7 @@ public interface MissionControllerDocs {
                                             {
                                                 "isSuccess": false,
                                                 "code": "AUTH401_2",
-                                                "message": "토큰이 만료되었습니다",
+                                                "message": "토큰이 만료되었습니다.",
                                                 "result": null
                                             }
                                             """
@@ -725,7 +729,7 @@ public interface MissionControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "회원이 없음(MEMBER404_1) / 가족공간에 속하지 않음(FAMILY404_1)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -741,7 +745,7 @@ public interface MissionControllerDocs {
                                             """
                                     ),
                                     @ExampleObject(
-                                            name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
+                                            name = "가족공간에 속하지 않은 회원",
                                             value = """
                                                     {
                                                         "isSuccess": false,
