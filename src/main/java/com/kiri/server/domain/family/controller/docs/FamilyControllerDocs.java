@@ -165,7 +165,7 @@ public interface FamilyControllerDocs {
                                                 {
                                                     "isSuccess": false,
                                                     "code": "AUTH401_2",
-                                                    "message": "토큰이 만료되었습니다",
+                                                    "message": "토큰이 만료되었습니다.",
                                                     "result": null
                                                 }
                                             """
@@ -319,7 +319,7 @@ public interface FamilyControllerDocs {
                                                 {
                                                     "isSuccess": false,
                                                     "code": "AUTH401_2",
-                                                    "message": "토큰이 만료되었습니다",
+                                                    "message": "토큰이 만료되었습니다.",
                                                     "result": null
                                                 }
                                             """
@@ -334,7 +334,7 @@ public interface FamilyControllerDocs {
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -467,7 +467,7 @@ public interface FamilyControllerDocs {
                                                 {
                                                     "isSuccess": false,
                                                     "code": "AUTH401_2",
-                                                    "message": "토큰이 만료되었습니다",
+                                                    "message": "토큰이 만료되었습니다.",
                                                     "result": null
                                                 }
                                             """
@@ -477,12 +477,12 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 초대 정보를 재생성하려는 경우",
+                    description = "요청한 가족의 구성원이 아닌 사용자가 초대 정보를 삭제하려는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -575,12 +575,12 @@ public interface FamilyControllerDocs {
                             examples = @ExampleObject(value = """
                                     {
                                         "isSuccess": true,
-                                        "code": "FAMILY200_2",
-                                        "message": "가족 초대 정보가 삭제되었습니다.",
+                                        "code": "FAMILY200_3",
+                                        "message": "가족 초대 정보를 조회했습니다.",
                                         "result": {
-                                            "inviteCode": "NWTKYJ"
-                                        	"inviteUrl": "https://www.halo-official.co.kr/invite/...",
-                                        	"inviteExpiresAt": "2026-10-14T11:51:36"
+                                            "inviteCode": "NWTKYJ",
+                                            "inviteUrl": "https://www.halo-official.co.kr/invite/...",
+                                            "inviteExpiresAt": "2026-10-14T11:51:36"
                                         }
                                     }
                                     """
@@ -621,7 +621,7 @@ public interface FamilyControllerDocs {
                                                 {
                                                     "isSuccess": false,
                                                     "code": "AUTH401_2",
-                                                    "message": "토큰이 만료되었습니다",
+                                                    "message": "토큰이 만료되었습니다.",
                                                     "result": null
                                                 }
                                             """
@@ -636,7 +636,7 @@ public interface FamilyControllerDocs {
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -838,7 +838,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -848,12 +848,12 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 가족명을 변경하려는 경우",
+                    description = "요청한 가족의 owner가 아닌 사용자가 가족명을 변경하려는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -1056,14 +1056,27 @@ public interface FamilyControllerDocs {
                                                     """
                                     ),
                                     @ExampleObject(
-                                            name = "latitude가 -90 ~ 90 범위를 벗어남",
+                                            name = "latitude가 -90 미만인 경우",
                                             value = """
                                                     {
                                                         "isSuccess": false,
                                                         "code": "COMMON400_1",
                                                         "message": "잘못된 요청입니다.",
                                                         "result": {
-                                                            "latitude": "위도는 -90 이상 90 이하여야 합니다."
+                                                            "latitude": "위도는 -90 이상이어야 합니다."
+                                                        }
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "latitude가 90 초과인 경우",
+                                            value = """
+                                                    {
+                                                        "isSuccess": false,
+                                                        "code": "COMMON400_1",
+                                                        "message": "잘못된 요청입니다.",
+                                                        "result": {
+                                                            "latitude": "위도는 90 이하여야 합니다."
                                                         }
                                                     }
                                                     """
@@ -1082,14 +1095,27 @@ public interface FamilyControllerDocs {
                                                     """
                                     ),
                                     @ExampleObject(
-                                            name = "longitude가 -180 ~ 180 범위를 벗어남",
+                                            name = "longitude가 -180 미만인 경우",
                                             value = """
                                                     {
                                                         "isSuccess": false,
                                                         "code": "COMMON400_1",
                                                         "message": "잘못된 요청입니다.",
                                                         "result": {
-                                                            "longitude": "경도는 -180 이상 180 이하여야 합니다."
+                                                            "longitude": "경도는 -180 이상이어야 합니다."
+                                                        }
+                                                    }
+                                                    """
+                                    ),
+                                    @ExampleObject(
+                                            name = "longitude가 180 초과인 경우",
+                                            value = """
+                                                    {
+                                                        "isSuccess": false,
+                                                        "code": "COMMON400_1",
+                                                        "message": "잘못된 요청입니다.",
+                                                        "result": {
+                                                            "longitude": "경도는 180 이하여야 합니다."
                                                         }
                                                     }
                                                     """
@@ -1131,7 +1157,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -1141,12 +1167,12 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 가족명을 변경하려는 경우",
+                    description = "요청한 가족의 구성원이 아닌 사용자가 가족 주소를 설정하려는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -1219,7 +1245,7 @@ public interface FamilyControllerDocs {
                     
                     ## 동작 방식
                     1. Access Token을 통해 인증된 사용자를 확인합니다.
-                    2. 요청한 familyId에 해당하는 가족 공간이 존재하는지 확인합니다.
+                    2. 인증된 사용자가 소속된 가족 공간을 조회합니다.
                     3. 소속된 가족 공간이 존재하지 않으면 예외를 발생시킵니다.
                     4. 조회된 가족 공간의 ID를 응답 DTO로 변환합니다.
                     5. 가족 ID를 반환합니다.
@@ -1278,7 +1304,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -1288,33 +1314,20 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "소속된 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "FAMILY404_1",
-                                                                "message": "존재하지 않는 가족입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    )
-                            }
+                            examples = @ExampleObject(
+                                    name = "소속된 가족이 존재하지 않는 경우",
+                                    value = """
+                                            {
+                                                "isSuccess": false,
+                                                "code": "FAMILY404_1",
+                                                "message": "존재하지 않는 가족입니다.",
+                                                "result": null
+                                            }
+                                            """
+                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -1350,9 +1363,9 @@ public interface FamilyControllerDocs {
                     
                     ## 동작 방식
                     1. Access Token을 통해 인증된 사용자를 확인합니다.
-                    2. 입력받은 초대 코드에 해당하는 가족을 조회합니다.
-                    3. 초대 코드의 존재 여부와 만료 여부를 검증합니다.
-                    4. 사용자가 이미 다른 가족에 가입되어 있는지 확인합니다.
+                    2. 사용자가 이미 다른 가족에 가입되어 있는지 확인합니다.
+                    3. 입력받은 초대 코드에 해당하는 가족을 조회합니다.
+                    4. 초대 코드의 존재 여부와 만료 여부를 검증합니다.
                     5. 사용자의 역할이 아빠·엄마인 경우, 가족 내에 이미 같은 역할의 구성원이 있는지 확인합니다.
                     6. 검증이 완료되면 해당 가족에 사용자를 등록합니다.
                     7. 가족 ID와 가족 이름을 반환합니다.
@@ -1447,7 +1460,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -1456,24 +1469,8 @@ public interface FamilyControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 초대 코드를 입력하려는 경우",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": true,
-                                        "code": "FAMILY403_1",
-                                        "message": "해당 가족에 대한 권한이 없습니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "사용자가 존재하지 않거나 초대 코드가 유효하지 않은 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -1484,17 +1481,6 @@ public interface FamilyControllerDocs {
                                                                 "isSuccess": false,
                                                                 "code": "MEMBER404_1",
                                                                 "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "FAMILY404_1",
-                                                                "message": "존재하지 않는 가족입니다.",
                                                                 "result": null
                                                             }
                                                     """
@@ -1652,7 +1638,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -1662,59 +1648,19 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "초대 토큰이 유효하지 않은 경우",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "FAMILY404_1",
-                                                                "message": "존재하지 않는 가족입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "유효하지 않은 초대 토큰인 경우",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "FAMILY404_3",
-                                                                "message": "유효하지 않은 초대 토큰입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    )
-                            }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "409",
-                    description = "이미 소속된 가족이 있는 사용자인 경우",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "FAMILY409_2",
-                                        "message": "이미 다른 가족에 가입되어 있습니다.",
-                                        "result": null
-                                    }
-                                    """
+                            examples = @ExampleObject(
+                                    name = "유효하지 않은 초대 토큰인 경우",
+                                    value = """
+                                            {
+                                                "isSuccess": false,
+                                                "code": "FAMILY404_3",
+                                                "message": "유효하지 않은 초대 토큰입니다.",
+                                                "result": null
+                                            }
+                                            """
                             )
                     )
             ),
@@ -1758,7 +1704,7 @@ public interface FamilyControllerDocs {
             summary = "가족 초대 토큰 입력 API",
             description = """
                     # 가족 초대 토큰 입력
-                    초대 토큰 입력하여 해당 가족에 가입합니다.
+                    초대 토큰을 입력하여 해당 가족에 가입합니다.
                     
                     ## 요청 형식
                     - **Header**
@@ -1767,9 +1713,9 @@ public interface FamilyControllerDocs {
                     
                     ## 동작 방식
                     1. Access Token을 통해 인증된 사용자를 확인합니다.
-                    2. 전달받은 초대 토큰으로 가족 정보를 조회합니다.
-                    3. 초대 토큰의 유효 여부와 만료 여부를 확인합니다.
-                    4. 사용자가 이미 다른 가족에 가입되어 있는지 확인합니다.
+                    2. 사용자가 이미 다른 가족에 가입되어 있는지 확인합니다.
+                    3. 전달받은 초대 토큰으로 가족 정보를 조회합니다.
+                    4. 초대 토큰의 유효 여부와 만료 여부를 확인합니다.
                     5. 사용자의 역할이 아빠·엄마인 경우, 가족 내에 이미 같은 역할의 구성원이 있는지 확인합니다.
                     6. 초대 토큰이 유효하고 가입 이력이 없는 경우 해당 가족에 가입시킵니다.
                     7. 가족 ID와 가족 이름을 반환합니다.
@@ -1829,7 +1775,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -1838,24 +1784,8 @@ public interface FamilyControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 초대 코드를 입력하려는 경우",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": true,
-                                        "code": "FAMILY403_1",
-                                        "message": "해당 가족에 대한 권한이 없습니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "사용자가 존재하지 않거나 초대 토큰이 유효하지 않은 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -1866,17 +1796,6 @@ public interface FamilyControllerDocs {
                                                                 "isSuccess": false,
                                                                 "code": "MEMBER404_1",
                                                                 "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "FAMILY404_1",
-                                                                "message": "존재하지 않는 가족입니다.",
                                                                 "result": null
                                                             }
                                                     """
@@ -1928,7 +1847,7 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "410",
-                    description = "초대 코드 만료",
+                    description = "초대 토큰 만료",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
@@ -1978,7 +1897,7 @@ public interface FamilyControllerDocs {
                     2. Path Parameter로 전달받은 familyId를 통해 가족 정보를 조회합니다.
                     3. 요청한 사용자가 해당 가족의 구성원인지 확인합니다.
                     4. 해당 가족에 소속된 탈퇴하지 않은 구성원 목록을 조회합니다.
-                    5. 가족 정보와 구성원 정보를 반환합니다
+                    5. 가족 정보와 구성원 정보를 반환합니다.
                     """
     )
     @ApiResponses(value = {
@@ -2057,7 +1976,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -2067,12 +1986,12 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자가 초대 코드를 입력하려는 경우",
+                    description = "요청한 가족의 구성원이 아닌 사용자가 가족 정보를 조회하려는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
@@ -2129,13 +2048,13 @@ public interface FamilyControllerDocs {
                     )
             ),
     })
-    ApiResponse<FamilyResDTO.FamilyInfo> getFamilyInfo(@AuthenticationPrincipal Long memberId, @PathVariable Long familyId);
+    ApiResponse<FamilyResDTO.FamilyInfo> getFamilyInfo(@Parameter(hidden = true) @AuthenticationPrincipal Long memberId, @PathVariable Long familyId);
 
     // 가족 주소 조회
     @Operation(
             summary = "가족 주소 조회 API",
             description = """
-                    # 가족 초대 토큰 정보 조회
+                    # 가족 주소 조회
                     가족의 주소 정보를 조회합니다. 주소가 등록되지 않은 경우 주소 관련 필드는 null로 반환합니다.
                     
                     ## 요청 형식
@@ -2209,7 +2128,7 @@ public interface FamilyControllerDocs {
                                                         {
                                                             "isSuccess": false,
                                                             "code": "AUTH401_2",
-                                                            "message": "토큰이 만료되었습니다",
+                                                            "message": "토큰이 만료되었습니다.",
                                                             "result": null
                                                         }
                                                     """
@@ -2219,12 +2138,12 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "403",
-                    description = "요청한 가족의 구성원이 아닌 사용자인 경우",
+                    description = "요청한 가족의 구성원이 아닌 사용자가 가족 주소를 조회하려는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(value = """
                                     {
-                                        "isSuccess": true,
+                                        "isSuccess": false,
                                         "code": "FAMILY403_1",
                                         "message": "해당 가족에 대한 권한이 없습니다.",
                                         "result": null
