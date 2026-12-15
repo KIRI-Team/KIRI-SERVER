@@ -116,14 +116,31 @@ public interface NotificationControllerDocs {
                                                     "createdAt": "2026-11-17T21:00:00"
                                                 }
                                             ],
-                                            "totalElements": 1,
-                                            "totalPages": 1,
-                                            "size": 20,
-                                            "number": 0,
-                                            "numberOfElements": 1,
+                                            "empty": false,
                                             "first": true,
                                             "last": true,
-                                            "empty": false
+                                            "number": 0,
+                                            "numberOfElements": 1,
+                                            "pageable": {
+                                                "offset": 0,
+                                                "pageNumber": 0,
+                                                "pageSize": 20,
+                                                "paged": true,
+                                                "sort": {
+                                                    "empty": true,
+                                                    "sorted": false,
+                                                    "unsorted": true
+                                                },
+                                                "unpaged": false
+                                            },
+                                            "size": 20,
+                                            "sort": {
+                                                "empty": true,
+                                                "sorted": false,
+                                                "unsorted": true
+                                            },
+                                            "totalElements": 1,
+                                            "totalPages": 1
                                         }
                                     }
                                     """)
