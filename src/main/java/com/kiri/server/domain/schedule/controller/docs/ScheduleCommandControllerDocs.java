@@ -679,7 +679,7 @@ public interface ScheduleCommandControllerDocs {
                                               "isSuccess": false,
                                               "code": "COMMON400_1",
                                               "message": "잘못된 요청입니다.",
-                                              "result": null
+                                              "result": "요청 Body 형식이 잘못되었습니다."
                                             }
                                             """)
                             }
@@ -745,18 +745,10 @@ public interface ScheduleCommandControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "토큰의 회원이 없음(MEMBER404_1) / 없거나 다른 가족의 일정(SCHEDULE404_2)",
+                    description = "없거나 다른 가족의 일정(SCHEDULE404_2)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(name = "회원 없음", value = """
-                                            {
-                                              "isSuccess": false,
-                                              "code": "MEMBER404_1",
-                                              "message": "존재하지 않는 회원입니다.",
-                                              "result": null
-                                            }
-                                            """),
                                     @ExampleObject(name = "일정 없음", value = """
                                             {
                                               "isSuccess": false,
