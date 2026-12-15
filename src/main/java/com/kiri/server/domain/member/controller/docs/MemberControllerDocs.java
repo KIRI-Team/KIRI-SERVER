@@ -33,7 +33,7 @@ public interface MemberControllerDocs {
                     
                     ## 동작 방식
                     1. socialProviderToken의 서명, issuer, audience, expiration, nonce를 검증합니다.
-                    2. socialProvider와 socialProviderToken로 기존 회원을 조회합니다.
+                    2. 검증된 토큰의 회원 식별값(sub)과 socialProvider로 기존 회원을 조회합니다.
                     3. 기존 회원이면 로그인을 진행합니다.
                     4. 회원이 없으면 신규 회원을 생성한 후 로그인합니다.
                     5. Access Token, Refresh Token, termsAgreed를 반환합니다.
@@ -396,23 +396,6 @@ public interface MemberControllerDocs {
                             )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "409",
                     description = "동일한 닉네임이 이미 존재하는 경우",
                     content = @Content(
@@ -580,23 +563,6 @@ public interface MemberControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "409",
                     description = "가족 내에 이미 같은 역할(아빠·엄마)의 구성원이 있는 경우",
                     content = @Content(
@@ -712,23 +678,6 @@ public interface MemberControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "500",
                     description = "서버 오류",
                     content = @Content(
@@ -826,23 +775,6 @@ public interface MemberControllerDocs {
                                             """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

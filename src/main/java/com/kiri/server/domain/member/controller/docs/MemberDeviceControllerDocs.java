@@ -149,23 +149,6 @@ public interface MemberDeviceControllerDocs {
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "500",
                     description = "서버 오류",
                     content = @Content(
@@ -265,7 +248,7 @@ public interface MemberDeviceControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "회원 또는 디바이스 없음",
+                    description = "해당 deviceIdentifier로 등록된 디바이스 없음",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -276,17 +259,6 @@ public interface MemberDeviceControllerDocs {
                                                         "isSuccess": false,
                                                         "code": "MEMBER_DEVICE404_1",
                                                         "message": "등록된 기기를 찾을 수 없습니다.",
-                                                        "result": null
-                                                    }
-                                                    """
-                                    ),
-                                    @ExampleObject(
-                                            name = "회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
                                                         "result": null
                                                     }
                                                     """
