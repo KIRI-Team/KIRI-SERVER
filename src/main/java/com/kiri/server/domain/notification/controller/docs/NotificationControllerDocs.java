@@ -131,8 +131,18 @@ public interface NotificationControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "category 값이 올바르지 않음",
-                    content = @Content(mediaType = "application/json")
+                    description = "category 값이 올바르지 않음(COMMON400_1)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                                    {
+                                        "isSuccess": false,
+                                        "code": "COMMON400_1",
+                                        "message": "잘못된 요청입니다.",
+                                        "result": null
+                                    }
+                                    """)
+                    )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "401",
