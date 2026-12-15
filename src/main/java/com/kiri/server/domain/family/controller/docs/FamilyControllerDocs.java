@@ -51,7 +51,7 @@ public interface FamilyControllerDocs {
     )
     @ApiResponses(value = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "201",
+                    responseCode = "200",
                     description = "성공 예시",
                     content = @Content(
                             mediaType = "application/json",
@@ -171,22 +171,6 @@ public interface FamilyControllerDocs {
                                             """
                                     )
                             }
-                    )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "404",
-                    description = "memberId에 해당하는 회원 없음",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                        "isSuccess": false,
-                                        "code": "MEMBER404_1",
-                                        "message": "존재하지 않는 회원입니다.",
-                                        "result": null
-                                    }
-                                    """
-                            )
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
@@ -345,21 +329,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
-                                                        "result": null
-                                                    }
-                                            """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -493,21 +466,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
-                                                        "result": null
-                                                    }
-                                            """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -647,21 +609,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                    {
-                                                        "isSuccess": false,
-                                                        "code": "MEMBER404_1",
-                                                        "message": "존재하지 않는 회원입니다.",
-                                                        "result": null
-                                                    }
-                                            """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -864,21 +815,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -1183,21 +1123,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -1470,21 +1399,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자가 존재하지 않거나 초대 코드가 유효하지 않은 경우",
+                    description = "초대 코드가 유효하지 않은 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "유효하지 않은 초대 코드인 경우",
                                             value = """
@@ -1785,21 +1703,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자가 존재하지 않거나 초대 토큰이 유효하지 않은 경우",
+                    description = "초대 토큰이 유효하지 않은 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "유효하지 않은 초대 토큰인 경우",
                                             value = """
@@ -2002,21 +1909,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
@@ -2154,21 +2050,10 @@ public interface FamilyControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "404",
-                    description = "사용자나 가족이 존재하지 않는 경우",
+                    description = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
-                                    @ExampleObject(
-                                            name = "memberId에 해당하는 회원 없음",
-                                            value = """
-                                                            {
-                                                                "isSuccess": false,
-                                                                "code": "MEMBER404_1",
-                                                                "message": "존재하지 않는 회원입니다.",
-                                                                "result": null
-                                                            }
-                                                    """
-                                    ),
                                     @ExampleObject(
                                             name = "요청한 familyId에 해당하는 가족이 존재하지 않는 경우",
                                             value = """
