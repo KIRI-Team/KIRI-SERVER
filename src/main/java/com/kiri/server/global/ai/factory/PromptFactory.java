@@ -4,7 +4,35 @@ import com.kiri.server.domain.question.enums.TasteType;
 
 public final class PromptFactory {
 
+    private static final int MISSION_SUMMARY_SOURCE_LIMIT = 2000;
+
     private PromptFactory() {}
+
+    public static String missionSummary(String title, String description) {
+        String source = description.length() > MISSION_SUMMARY_SOURCE_LIMIT
+                ? description.substring(0, MISSION_SUMMARY_SOURCE_LIMIT)
+                : description;
+        return """
+                가족 나들이 앱의 장소 소개 원문을 앱 화면에 3줄로 보여줄 소개 문구로 요약해주세요.
+
+                [미션 제목]
+                %s
+
+                [장소 소개 원문]
+                %s
+
+                [요약 규칙]
+                - 공백 포함 90자 이내, 1~2문장으로 써주세요.
+                - 원문에 있는 사실만 쓰고, 원문에 없는 정보(무료 여부, 이용 대상, 운영 여부 등)는 추가하지 마세요.
+                - 운영시간, 요금, 주차, 문의, 주소, 교통 안내는 빼주세요.
+                - 이 장소나 행사가 어떤 곳인지 드러나게 써주세요.
+                - 원문의 말투를 그대로 따라 써주세요. (예: 원문이 '~이다'로 끝나면 요약도 '~이다'로)
+
+                [응답 형식]
+                요약 문구만 응답해주세요.
+                따옴표, 설명, Markdown은 포함하지 마세요.
+                """.formatted(title, source);
+    }
 
     // 나중에 수정 필요 (일단 초안만 작성)
     public static String preferenceClassification(TasteType tasteType, String question, String answer) {
