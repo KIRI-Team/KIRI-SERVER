@@ -61,7 +61,7 @@ public interface ScheduleCommandControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "입력값 오류(날짜·시간 누락/지난 시각/운영기간 밖/초대 대상 오류)",
+                    description = "입력값 오류(날짜·시간 누락/초대 대상 null 포함/지난 시각/운영기간 밖/초대 대상 오류)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -71,6 +71,14 @@ public interface ScheduleCommandControllerDocs {
                                               "code": "COMMON400_1",
                                               "message": "잘못된 요청입니다.",
                                               "result": { "scheduleDate": "scheduleDate는 필수입니다." }
+                                            }
+                                            """),
+                                    @ExampleObject(name = "초대 대상 null 포함", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "COMMON400_1",
+                                              "message": "잘못된 요청입니다.",
+                                              "result": { "participantMemberIds[1]": "초대할 구성원 ID는 null일 수 없습니다." }
                                             }
                                             """),
                                     @ExampleObject(name = "지난 시각", value = """
@@ -212,10 +220,18 @@ public interface ScheduleCommandControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "입력값 오류(날짜·시간 누락/지난 시각/운영기간 밖/초대 대상 오류)",
+                    description = "입력값 오류(날짜·시간 누락/초대 대상 null 포함/지난 시각/운영기간 밖/초대 대상 오류)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
+                                    @ExampleObject(name = "초대 대상 null 포함", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "COMMON400_1",
+                                              "message": "잘못된 요청입니다.",
+                                              "result": { "participantMemberIds[1]": "초대할 구성원 ID는 null일 수 없습니다." }
+                                            }
+                                            """),
                                     @ExampleObject(name = "지난 시각", value = """
                                             {
                                               "isSuccess": false,
@@ -531,7 +547,7 @@ public interface ScheduleCommandControllerDocs {
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400",
-                    description = "입력값 오류(날짜·시간 누락/지난 시각/운영기간 밖/초대 대상 오류)",
+                    description = "입력값 오류(날짜·시간 누락/초대 대상 null 포함/지난 시각/운영기간 밖/초대 대상 오류)",
                     content = @Content(
                             mediaType = "application/json",
                             examples = {
@@ -541,6 +557,14 @@ public interface ScheduleCommandControllerDocs {
                                               "code": "COMMON400_1",
                                               "message": "잘못된 요청입니다.",
                                               "result": { "scheduleDate": "scheduleDate는 필수입니다." }
+                                            }
+                                            """),
+                                    @ExampleObject(name = "초대 대상 null 포함", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "COMMON400_1",
+                                              "message": "잘못된 요청입니다.",
+                                              "result": { "participantMemberIds[1]": "초대할 구성원 ID는 null일 수 없습니다." }
                                             }
                                             """),
                                     @ExampleObject(name = "지난 시각", value = """
