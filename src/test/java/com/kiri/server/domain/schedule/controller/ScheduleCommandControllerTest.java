@@ -175,6 +175,22 @@ class ScheduleCommandControllerTest {
     }
 
     @Test
+    @DisplayName("초대 대상에 null이 있으면 COMMON400_1로 응답하고 서비스를 호출하지 않는다.")
+    void create_nullParticipant() throws Exception {
+        mockMvc.perform(post("/api/v1/bucket-items/{bucketItemId}/schedules", BUCKET_ID)
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"scheduleDate": "2026-11-15", "scheduleTime": "14:00", "participantMemberIds": [2, null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result['participantMemberIds[1]']").value("초대할 구성원 ID는 null일 수 없습니다."));
+
+        verifyNoInteractions(scheduleCommandService);
+    }
+
+    @Test
     @DisplayName("일정을 만들 수 없는 버킷이면 SCHEDULE409_1로 응답한다.")
     void create_bucketNotSchedulable() throws Exception {
         given(scheduleCommandService.create(eq(MEMBER_ID), eq(BUCKET_ID), any()))
@@ -307,6 +323,21 @@ class ScheduleCommandControllerTest {
     }
 
     @Test
+    @DisplayName("수정 시 초대 대상에 null이 있으면 COMMON400_1로 응답하고 서비스를 호출하지 않는다.")
+    void update_nullParticipant() throws Exception {
+        mockMvc.perform(patch("/api/v1/schedules/{scheduleId}", 100L)
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"scheduleDate": "2026-11-16", "scheduleTime": "15:00", "participantMemberIds": [2, null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"));
+
+        verifyNoInteractions(scheduleCommandService);
+    }
+
+    @Test
     @DisplayName("제안자가 아니면 SCHEDULE403_4로 응답한다.")
     void update_notProposer() throws Exception {
         given(scheduleCommandService.update(eq(MEMBER_ID), eq(100L), any()))
@@ -411,5 +442,20 @@ class ScheduleCommandControllerTest {
                         .content(body(validRequest())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SCHEDULE409_10"));
+    }
+
+    @Test
+    @DisplayName("주간 미션 일정 생성 시 초대 대상에 null이 있으면 COMMON400_1로 응답하고 서비스를 호출하지 않는다.")
+    void createWeekly_nullParticipant() throws Exception {
+        mockMvc.perform(post("/api/v1/missions/{missionId}/schedules", MISSION_ID)
+                        .header(HttpHeaders.AUTHORIZATION, bearerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"scheduleDate": "2026-11-15", "scheduleTime": "14:00", "participantMemberIds": [null]}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"));
+
+        verifyNoInteractions(scheduleCommandService);
     }
 }
