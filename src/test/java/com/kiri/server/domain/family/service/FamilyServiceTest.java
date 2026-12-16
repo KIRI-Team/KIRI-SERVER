@@ -26,7 +26,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -89,7 +92,7 @@ class FamilyServiceTest {
         when(familyRepository.existsByInviteCode(anyString()))
                 .thenReturn(false);
 
-        when(familyRepository.save(any(Family.class)))
+        when(familyRepository.saveAndFlush(any(Family.class)))
                 .thenAnswer(invocation -> {
                     Family family = invocation.getArgument(0);
                     ReflectionTestUtils.setField(family, "id", 1L);
@@ -109,7 +112,7 @@ class FamilyServiceTest {
 
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(familyRepository).existsByName(dto.name());
-        verify(familyRepository).save(any(Family.class));
+        verify(familyRepository).saveAndFlush(any(Family.class));
         verify(member).joinFamily(any(Family.class));
         verify(eventPublisher).publishEvent(new FamilyCreatedEvent(1L));
     }
@@ -132,7 +135,7 @@ class FamilyServiceTest {
 
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(familyRepository, never()).existsByName(anyString());
-        verify(familyRepository, never()).save(any(Family.class));
+        verify(familyRepository, never()).saveAndFlush(any(Family.class));
     }
 
     @Test
@@ -163,8 +166,8 @@ class FamilyServiceTest {
 
         verify(profanityFilter, never()).containsBannedWord(anyString());
         verify(familyRepository, never()).existsByName(anyString());
-        verify(familyRepository, never()).save(any(Family.class));
-        verify(eventPublisher, never()).publishEvent(any());
+        verify(familyRepository, never()).saveAndFlush(any(Family.class));
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
@@ -189,7 +192,47 @@ class FamilyServiceTest {
 
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(familyRepository).existsByName(dto.name());
-        verify(familyRepository, never()).save(any(Family.class));
+        verify(familyRepository, never()).saveAndFlush(any(Family.class));
+        verify(member, never()).joinFamily(any(Family.class));
+    }
+
+    @Test
+    @DisplayName("동시 요청이 중복 검사를 함께 통과해 가족명 유니크 제약에 막히면 FAMILY409_1")
+    void createFamilyConcurrentDuplicateName() {
+        Long memberId = 1L;
+        FamilyReqDTO.Name dto = new FamilyReqDTO.Name("끼리네 가족");
+        Member member = mock(Member.class);
+
+        when(memberRepository.findByIdForUpdate(memberId)).thenReturn(Optional.of(member));
+        when(familyRepository.existsByName(dto.name())).thenReturn(false);
+        when(familyRepository.existsByInviteCode(anyString())).thenReturn(false);
+        // 조회 시점엔 없었지만 다른 요청이 먼저 같은 이름을 커밋한 상황
+        when(familyRepository.saveAndFlush(any(Family.class))).thenThrow(uniqueViolation("uk_family_name"));
+
+        assertThatThrownBy(() -> familyService.createFamily(memberId, dto))
+                .isInstanceOf(ProjectException.class)
+                .extracting("errorCode")
+                .isEqualTo(FamilyErrorCode.DUPLICATE_NAME);
+
+        verify(member, never()).joinFamily(any(Family.class));
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    @DisplayName("가족 생성 중 가족명이 아닌 유니크 제약 위반은 바꾸지 않고 그대로 던진다")
+    void createFamilyOtherUniqueViolation() {
+        Long memberId = 1L;
+        FamilyReqDTO.Name dto = new FamilyReqDTO.Name("끼리네 가족");
+        Member member = mock(Member.class);
+
+        when(memberRepository.findByIdForUpdate(memberId)).thenReturn(Optional.of(member));
+        when(familyRepository.existsByName(dto.name())).thenReturn(false);
+        when(familyRepository.existsByInviteCode(anyString())).thenReturn(false);
+        when(familyRepository.saveAndFlush(any(Family.class))).thenThrow(uniqueViolation("uk_family_invite_code"));
+
+        assertThatThrownBy(() -> familyService.createFamily(memberId, dto))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
         verify(member, never()).joinFamily(any(Family.class));
     }
 
@@ -214,7 +257,7 @@ class FamilyServiceTest {
         familyService.createFamily(memberId, dto);
 
         verify(familyRepository).existsByName("우리 가족");
-        verify(familyRepository).save(familyCaptor.capture());
+        verify(familyRepository).saveAndFlush(familyCaptor.capture());
         assertThat(familyCaptor.getValue().getName()).isEqualTo("우리 가족");
     }
 
@@ -241,7 +284,7 @@ class FamilyServiceTest {
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(profanityFilter).containsBannedWord(dto.name());
         verify(familyRepository, never()).existsByName(anyString());
-        verify(familyRepository, never()).save(any(Family.class));
+        verify(familyRepository, never()).saveAndFlush(any(Family.class));
         verify(member, never()).joinFamily(any(Family.class));
     }
 
@@ -261,7 +304,7 @@ class FamilyServiceTest {
         when(familyRepository.existsByInviteCode(anyString()))
                 .thenReturn(false);
 
-        when(familyRepository.save(any(Family.class)))
+        when(familyRepository.saveAndFlush(any(Family.class)))
                 .thenAnswer(invocation -> {
                     Family family = invocation.getArgument(0);
                     ReflectionTestUtils.setField(family, "id", 1L);
@@ -273,7 +316,7 @@ class FamilyServiceTest {
 
         FamilyResDTO.Create response = familyService.createFamily(memberId, dto);
 
-        verify(familyRepository).save(familyCaptor.capture());
+        verify(familyRepository).saveAndFlush(familyCaptor.capture());
 
         Family family = familyCaptor.getValue();
 
@@ -696,6 +739,57 @@ class FamilyServiceTest {
                 .hasMessage(FamilyErrorCode.DUPLICATE_NAME.getMessage());
 
         verify(family, never()).updateName(anyString());
+    }
+
+    @Test
+    @DisplayName("동시 요청이 중복 검사를 함께 통과해 가족명 유니크 제약에 막히면 가족명 변경은 FAMILY409_1")
+    void updateFamilyNameConcurrentDuplicate() {
+        Long memberId = 1L;
+        Long familyId = 1L;
+        Member member = mock(Member.class);
+        Family family = mock(Family.class);
+        FamilyReqDTO.Name request = new FamilyReqDTO.Name("새로운 가족");
+
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(familyRepository.findByIdForUpdate(familyId)).thenReturn(Optional.of(family));
+        when(member.getId()).thenReturn(memberId);
+        when(family.getOwner()).thenReturn(member);
+        when(family.getName()).thenReturn("기존 가족");
+        when(familyRepository.existsByName("새로운 가족")).thenReturn(false);
+        // 변경 UPDATE는 flush 시점에 나가므로 flush에서 위반이 난다
+        doThrow(uniqueViolation("uk_family_name")).when(familyRepository).flush();
+
+        assertThatThrownBy(() -> familyService.updateFamilyName(memberId, familyId, request))
+                .isInstanceOf(FamilyException.class)
+                .extracting("errorCode")
+                .isEqualTo(FamilyErrorCode.DUPLICATE_NAME);
+    }
+
+    @Test
+    @DisplayName("가족명 변경 중 가족명이 아닌 무결성 위반은 바꾸지 않고 그대로 던진다")
+    void updateFamilyNameOtherIntegrityViolation() {
+        Long memberId = 1L;
+        Long familyId = 1L;
+        Member member = mock(Member.class);
+        Family family = mock(Family.class);
+        FamilyReqDTO.Name request = new FamilyReqDTO.Name("새로운 가족");
+
+        when(memberRepository.findById(memberId)).thenReturn(Optional.of(member));
+        when(familyRepository.findByIdForUpdate(familyId)).thenReturn(Optional.of(family));
+        when(member.getId()).thenReturn(memberId);
+        when(family.getOwner()).thenReturn(member);
+        when(family.getName()).thenReturn("기존 가족");
+        when(familyRepository.existsByName("새로운 가족")).thenReturn(false);
+        doThrow(uniqueViolation("uk_family_owner")).when(familyRepository).flush();
+
+        assertThatThrownBy(() -> familyService.updateFamilyName(memberId, familyId, request))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private static DataIntegrityViolationException uniqueViolation(String constraint) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new PSQLException(new ServerErrorMessage(
+                        "SERROR\0C23505\0Mduplicate key value violates unique constraint\0n" + constraint + "\0")));
     }
 
     @Test
