@@ -49,7 +49,7 @@ public class ScheduleReqDTO {
 
             @Schema(description = "초대할 가족 구성원 memberId 목록(제안자 제외)", example = "[2, 3]")
             @NotEmpty(message = "초대할 가족 구성원을 1명 이상 선택해 주세요.")
-            List<Long> participantMemberIds,
+            List<@NotNull(message = "초대할 구성원 ID는 null일 수 없습니다.") Long> participantMemberIds,
 
             @Schema(description = "가족에게 한 줄 메시지", example = "이번 주말에 같이 가요!")
             @Size(max = 100, message = "메시지는 100자 이하로 입력해 주세요.")
@@ -71,7 +71,7 @@ public class ScheduleReqDTO {
 
             @Schema(description = "초대할 가족 구성원 memberId 목록(제안자 제외)", example = "[2, 3]")
             @NotEmpty(message = "초대할 가족 구성원을 1명 이상 선택해 주세요.")
-            List<Long> participantMemberIds,
+            List<@NotNull(message = "초대할 구성원 ID는 null일 수 없습니다.") Long> participantMemberIds,
 
             @Schema(description = "가족에게 한 줄 메시지", example = "시간이 바뀌었어요!")
             @Size(max = 100, message = "메시지는 100자 이하로 입력해 주세요.")
