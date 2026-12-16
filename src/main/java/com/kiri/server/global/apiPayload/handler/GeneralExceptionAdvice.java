@@ -43,6 +43,7 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
 
     private static final String GLOBAL_ERROR_KEY = "global";
     private static final String INVALID_FORMAT_MESSAGE = "올바르지 않은 형식입니다.";
+    private static final String INVALID_BODY_MESSAGE = "요청 Body 형식이 잘못되었습니다.";
     private static final String TYPE_MISMATCH_CODE = "typeMismatch";
 
     // 같은 필드에 에러가 여러 개일 때 남길 메시지 우선순위 (낮을수록 우선)
@@ -136,7 +137,7 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         BaseErrorCode errorCode = GeneralErrorCode.BAD_REQUEST;
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .headers(headers)
-                .body(ApiResponse.onFailure(errorCode, "요청 Body 형식이 잘못되었습니다."));
+                .body(ApiResponse.onFailure(errorCode, Map.of(GLOBAL_ERROR_KEY, INVALID_BODY_MESSAGE)));
     }
 
     // 쿼리 파라미터 누락
