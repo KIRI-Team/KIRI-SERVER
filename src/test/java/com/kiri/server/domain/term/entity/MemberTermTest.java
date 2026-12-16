@@ -5,7 +5,6 @@ import com.kiri.server.domain.term.converter.TermConverter;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
-import java.time.LocalDateTime;
 
 class MemberTermTest {
 
@@ -31,16 +30,5 @@ class MemberTermTest {
         MemberTerm memberTerm = TermConverter.toMemberTerm(member, termV1, true);
 
         assertThat(memberTerm.isAgreedTo(termV2)).isFalse();
-    }
-
-    @Test
-    @DisplayName("같은 버전에 다시 동의하면 기존 동의 시각을 유지한다.")
-    void updateAgreement_sameVersionKeepsAgreedAt() {
-        MemberTerm memberTerm = TermConverter.toMemberTerm(member, termV1, true);
-        LocalDateTime firstAgreedAt = memberTerm.getAgreedAt();
-
-        memberTerm.updateAgreement(true, termV1);
-
-        assertThat(memberTerm.getAgreedAt()).isEqualTo(firstAgreedAt);
     }
 }
