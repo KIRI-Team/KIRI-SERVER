@@ -2,6 +2,7 @@ package com.kiri.server.domain.schedule.converter;
 
 import com.kiri.server.domain.member.entity.Member;
 import com.kiri.server.domain.member.enums.FamilyRole;
+import com.kiri.server.domain.mission.converter.MissionDescriptionSummarizer;
 import com.kiri.server.domain.mission.entity.Mission;
 import com.kiri.server.domain.schedule.dto.ScheduleResDTO;
 import com.kiri.server.domain.schedule.entity.Schedule;
@@ -137,7 +138,7 @@ public class ScheduleConverter {
         return ScheduleResDTO.Detail.builder()
                 .missionId(mission == null ? null : mission.getId())
                 .missionTitle(mission == null ? null : mission.getTitle())
-                .missionDescription(mission == null ? null : mission.getDescription())
+                .missionDescription(mission == null ? null : MissionDescriptionSummarizer.display(mission))
                 .date(schedule.getScheduleDate())
                 .time(schedule.getScheduleTime())
                 .status(toDetailStatus(schedule, now.toLocalDate()))

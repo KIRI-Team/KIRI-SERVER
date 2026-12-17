@@ -2,6 +2,7 @@ package com.kiri.server.domain.mission.entity;
 
 import com.kiri.server.domain.mission.enums.CancelSource;
 import com.kiri.server.domain.mission.enums.Category;
+import com.kiri.server.domain.mission.enums.DescriptionSummaryStatus;
 import com.kiri.server.domain.mission.enums.IndoorOutdoor;
 import com.kiri.server.domain.mission.enums.LockedField;
 import com.kiri.server.domain.mission.enums.MissionOrigin;
@@ -61,6 +62,18 @@ public class Mission extends BaseEntity {
 
     @Column(name = "description", columnDefinition = "TEXT", nullable = false)
     private String description;
+
+    @Column(name = "description_summary", length = 255)
+    private String descriptionSummary;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "summary_status", length = 20, nullable = false)
+    private DescriptionSummaryStatus summaryStatus = DescriptionSummaryStatus.PENDING;
+
+    @Builder.Default
+    @Column(name = "summary_attempts", nullable = false)
+    private Integer summaryAttempts = 0;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "category", length = 20, nullable = false)
@@ -150,7 +163,7 @@ public class Mission extends BaseEntity {
             this.title = draft.title();
         }
         if (!isLocked(LockedField.DESCRIPTION)) {
-            this.description = draft.description();
+            changeDescription(draft.description());
         }
         if (!isLocked(LockedField.CATEGORY)) {
             this.category = draft.category();
@@ -249,7 +262,7 @@ public class Mission extends BaseEntity {
 
     private void applyContent(MissionContent c) {
         this.title = c.title();
-        this.description = c.description();
+        changeDescription(c.description());
         this.category = c.category();
         this.missionType = c.missionType();
         this.indoorOutdoor = c.indoorOutdoor();
@@ -264,6 +277,33 @@ public class Mission extends BaseEntity {
         this.imageUrl = c.imageUrl();
         this.imageSource = c.imageUrl() == null ? null : c.imageSource();
         this.reservationUrl = c.reservationUrl();
+    }
+
+    public void applySummary(String summary) {
+        this.descriptionSummary = summary;
+        this.summaryStatus = DescriptionSummaryStatus.SUMMARIZED;
+    }
+
+    public void skipSummary() {
+        this.descriptionSummary = null;
+        this.summaryStatus = DescriptionSummaryStatus.NOT_NEEDED;
+    }
+
+    public void failSummary(int maxAttempts) {
+        this.summaryAttempts = summaryAttempts + 1;
+        if (summaryAttempts >= maxAttempts) {
+            this.summaryStatus = DescriptionSummaryStatus.FAILED;
+        }
+    }
+
+    private void changeDescription(String next) {
+        if (Objects.equals(description, next)) {
+            return;
+        }
+        this.description = next;
+        this.descriptionSummary = null;
+        this.summaryStatus = DescriptionSummaryStatus.PENDING;
+        this.summaryAttempts = 0;
     }
 
     public boolean isLocked(LockedField field) {

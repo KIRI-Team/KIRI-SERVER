@@ -1,6 +1,9 @@
 package com.kiri.server.domain.mission.repository;
 
 import com.kiri.server.domain.mission.entity.Mission;
+import com.kiri.server.domain.mission.enums.DescriptionSummaryStatus;
+import com.kiri.server.domain.mission.enums.MissionStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -9,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -95,4 +99,6 @@ public interface MissionRepository extends JpaRepository<Mission, Long> {
           AND m.endDate < :today
         """)
     List<Long> findExpiredMissionIds(@Param("today") LocalDate today);
+
+    List<Mission> findBySummaryStatusAndStatusInOrderByIdAsc(DescriptionSummaryStatus summaryStatus, Collection<MissionStatus> statuses, Limit limit);
 }

@@ -2,6 +2,7 @@ package com.kiri.server.domain.mission.entity;
 
 import com.kiri.server.domain.mission.enums.CancelSource;
 import com.kiri.server.domain.mission.enums.Category;
+import com.kiri.server.domain.mission.enums.DescriptionSummaryStatus;
 import com.kiri.server.domain.mission.enums.MissionStatus;
 import com.kiri.server.domain.mission.enums.MissionType;
 import com.kiri.server.domain.mission.generator.dto.MissionDraft;
@@ -264,6 +265,74 @@ class MissionTest {
         mission.publishFromCheck(TODAY.plusDays(1));
 
         assertThat(mission.getStatus()).isEqualTo(MissionStatus.ENDED);
+    }
+
+    @Test
+    @DisplayName("재수집으로 설명이 바뀌면 저장된 요약을 비우고 다시 요약 대기로 돌린다.")
+    void updateContent_resetsSummary() {
+        Mission mission = withStatus(MissionStatus.ACTIVE);
+        mission.failSummary(3);
+        mission.applySummary("요약");
+
+        mission.updateContent(MissionDraft.builder().title("제목").description("새 설명")
+                .category(Category.POPUP).missionType(MissionType.PERIOD).build(), null);
+
+        assertThat(mission.getDescriptionSummary()).isNull();
+        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.PENDING);
+        assertThat(mission.getSummaryAttempts()).isZero();
+    }
+
+    @Test
+    @DisplayName("재수집해도 설명이 그대로면 저장된 요약을 유지한다.")
+    void updateContent_keepsSummary() {
+        Mission mission = withStatus(MissionStatus.ACTIVE);
+        mission.applySummary("요약");
+
+        mission.updateContent(MissionDraft.builder().title("제목").description("설명")
+                .category(Category.POPUP).missionType(MissionType.PERIOD).build(), null);
+
+        assertThat(mission.getDescriptionSummary()).isEqualTo("요약");
+        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.SUMMARIZED);
+    }
+
+    @Test
+    @DisplayName("운영자가 설명을 고치면 저장된 요약을 비운다.")
+    void applyAdminContent_resetsSummary() {
+        Mission mission = withStatus(MissionStatus.ACTIVE);
+        mission.applySummary("요약");
+        MissionContent content = new MissionContent("제목", "운영자 설명", Category.POPUP, MissionType.PERIOD, null,
+                TODAY, TODAY, null, null, null, null, null, null, null, null, null);
+
+        mission.applyAdminContent(content, null);
+
+        assertThat(mission.getDescriptionSummary()).isNull();
+        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("요약이 정해진 횟수만큼 실패하면 FAILED로 바꾸고, 그 전에는 요약 대기를 유지한다.")
+    void failSummary() {
+        Mission mission = withStatus(MissionStatus.ACTIVE);
+
+        mission.failSummary(3);
+        mission.failSummary(3);
+        DescriptionSummaryStatus beforeLimit = mission.getSummaryStatus();
+        mission.failSummary(3);
+
+        assertThat(beforeLimit).isEqualTo(DescriptionSummaryStatus.PENDING);
+        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.FAILED);
+        assertThat(mission.getSummaryAttempts()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("잘리지 않는 설명은 요약이 필요 없다고 표시한다.")
+    void skipSummary() {
+        Mission mission = withStatus(MissionStatus.ACTIVE);
+
+        mission.skipSummary();
+
+        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.NOT_NEEDED);
+        assertThat(mission.getDescriptionSummary()).isNull();
     }
 
     private Mission withStatus(MissionStatus status) {

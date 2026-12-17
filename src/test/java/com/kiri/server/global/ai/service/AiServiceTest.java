@@ -89,4 +89,31 @@ class AiServiceTest {
 
         assertThatThrownBy(() -> aiService.classify(TasteType.PRICE, "어떤 가격대의 활동을 선호하나요?", "무료가 좋아요.")).isInstanceOf(AiException.class);
     }
+
+    @Test
+    @DisplayName("미션 요약 응답의 앞뒤 따옴표와 줄바꿈을 정리해 돌려준다.")
+    void summarizeMission_trimsResponse() {
+        when(aiClient.generate(anyString()))
+                .thenReturn("\"경복궁 옆에서 동시대 미술 전시를\n만날 수 있는 미술관이다.\"\n");
+
+        String summary = aiService.summarizeMission("국립현대미술관 관람하기", "원문");
+
+        assertThat(summary).isEqualTo("경복궁 옆에서 동시대 미술 전시를 만날 수 있는 미술관이다.");
+    }
+
+    @Test
+    @DisplayName("미션 요약 응답이 90자를 넘으면 AI 응답 오류를 발생시킨다.")
+    void summarizeMission_tooLong() {
+        when(aiClient.generate(anyString())).thenReturn("가".repeat(91));
+
+        assertThatThrownBy(() -> aiService.summarizeMission("제목", "원문")).isInstanceOf(AiException.class);
+    }
+
+    @Test
+    @DisplayName("미션 요약 응답이 비어 있으면 AI 응답 오류를 발생시킨다.")
+    void summarizeMission_blank() {
+        when(aiClient.generate(anyString())).thenReturn("  ");
+
+        assertThatThrownBy(() -> aiService.summarizeMission("제목", "원문")).isInstanceOf(AiException.class);
+    }
 }
