@@ -8,6 +8,7 @@ import com.kiri.server.domain.mission.enums.ItemType;
 import com.kiri.server.domain.mission.enums.MissionStatus;
 import com.kiri.server.domain.mission.generator.dto.MissionDraft;
 import com.kiri.server.domain.place.entity.Place;
+import com.kiri.server.domain.subway.dto.SubwayExit;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
@@ -173,6 +174,24 @@ public class MissionConverter {
             return province;
         }
         return province + " " + tokens[1];
+    }
+
+    public static MissionResDTO.Detail withNearestSubway(MissionResDTO.Detail detail, SubwayExit exit) {
+        if (exit == null) {
+            return detail;
+        }
+        return detail.toBuilder()
+                .place(detail.place().toBuilder().nearestSubway(toNearestSubway(exit)).build())
+                .build();
+    }
+
+    private static MissionResDTO.NearestSubway toNearestSubway(SubwayExit exit) {
+        return MissionResDTO.NearestSubway.builder()
+                .stationName(exit.stationName())
+                .lines(exit.lines())
+                .exitNo(exit.exitNo())
+                .distanceMeters(exit.distanceMeters())
+                .build();
     }
 
     private static MissionResDTO.PlaceInfo toPlaceInfo(Place place) {

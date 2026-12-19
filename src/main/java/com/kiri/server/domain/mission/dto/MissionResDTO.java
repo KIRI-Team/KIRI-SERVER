@@ -63,7 +63,7 @@ public class MissionResDTO {
     ) {
     }
 
-    @Builder
+    @Builder(toBuilder = true)
     public record Detail(
             Long missionId,
             String title,
@@ -94,13 +94,24 @@ public class MissionResDTO {
     ) {
     }
 
-    @Builder
+    @Builder(toBuilder = true)
     public record PlaceInfo(
             Long placeId,
             String name,
             String address,
             Double latitude,
-            Double longitude
+            Double longitude,
+            NearestSubway nearestSubway
+    ) {
+    }
+
+    // 장소에서 가장 가까운 지하철 출구. 1km 안에 없거나 조회에 실패하면 PlaceInfo.nearestSubway가 null
+    @Builder
+    public record NearestSubway(
+            String stationName,
+            List<String> lines,
+            String exitNo,
+            Integer distanceMeters
     ) {
     }
 
