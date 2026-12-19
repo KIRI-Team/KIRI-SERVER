@@ -91,10 +91,10 @@ class AiServiceTest {
     }
 
     @Test
-    @DisplayName("미션 요약 응답의 앞뒤 따옴표와 줄바꿈을 정리해 돌려준다.")
+    @DisplayName("미션 요약 JSON에서 summary를 꺼내 앞뒤 따옴표와 줄바꿈을 정리해 돌려준다.")
     void summarizeMission_trimsResponse() {
         when(aiClient.generate(anyString()))
-                .thenReturn("\"경복궁 옆에서 동시대 미술 전시를\n만날 수 있는 미술관이다.\"\n");
+                .thenReturn("{\"summary\": \"“경복궁 옆에서 동시대 미술 전시를\\n만날 수 있는 미술관이다.”\"}");
 
         String summary = aiService.summarizeMission("국립현대미술관 관람하기", "원문");
 
@@ -104,7 +104,7 @@ class AiServiceTest {
     @Test
     @DisplayName("미션 요약 응답이 90자를 넘으면 AI 응답 오류를 발생시킨다.")
     void summarizeMission_tooLong() {
-        when(aiClient.generate(anyString())).thenReturn("가".repeat(91));
+        when(aiClient.generate(anyString())).thenReturn("{\"summary\": \"" + "가".repeat(91) + "\"}");
 
         assertThatThrownBy(() -> aiService.summarizeMission("제목", "원문")).isInstanceOf(AiException.class);
     }
@@ -112,7 +112,15 @@ class AiServiceTest {
     @Test
     @DisplayName("미션 요약 응답이 비어 있으면 AI 응답 오류를 발생시킨다.")
     void summarizeMission_blank() {
-        when(aiClient.generate(anyString())).thenReturn("  ");
+        when(aiClient.generate(anyString())).thenReturn("{\"summary\": \"  \"}");
+
+        assertThatThrownBy(() -> aiService.summarizeMission("제목", "원문")).isInstanceOf(AiException.class);
+    }
+
+    @Test
+    @DisplayName("미션 요약 응답이 JSON이 아니면 AI 응답 오류를 발생시킨다.")
+    void summarizeMission_notJson() {
+        when(aiClient.generate(anyString())).thenReturn("경복궁 옆 미술관이다.");
 
         assertThatThrownBy(() -> aiService.summarizeMission("제목", "원문")).isInstanceOf(AiException.class);
     }

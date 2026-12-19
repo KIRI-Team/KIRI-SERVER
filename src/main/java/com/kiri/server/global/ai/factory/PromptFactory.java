@@ -29,8 +29,9 @@ public final class PromptFactory {
                 - 원문의 말투를 그대로 따라 써주세요. (예: 원문이 '~이다'로 끝나면 요약도 '~이다'로)
 
                 [응답 형식]
-                요약 문구만 응답해주세요.
-                따옴표, 설명, Markdown은 포함하지 마세요.
+                반드시 아래 JSON 형식으로만 응답해주세요.
+                설명이나 Markdown은 포함하지 마세요.
+                {"summary": "요약 문구"}
                 """.formatted(title, source);
     }
 

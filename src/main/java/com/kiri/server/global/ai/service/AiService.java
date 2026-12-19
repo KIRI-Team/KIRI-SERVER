@@ -1,6 +1,7 @@
 package com.kiri.server.global.ai.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kiri.server.domain.mission.converter.MissionDescriptionSummarizer;
 import com.kiri.server.domain.question.dto.PreferenceClassification;
@@ -41,8 +42,17 @@ public class AiService {
         return parseSummary(response);
     }
 
+    // AiClient가 JSON 모드로 요청하므로 요약도 {"summary": "..."} 형식으로 받는다
     private String parseSummary(String response) {
-        String summary = response == null ? "" : response.replaceAll("\\s+", " ").strip();
+        String summary;
+        try {
+            JsonNode node = objectMapper.readTree(cleanJson(response == null ? "" : response)).path("summary");
+            summary = node.isTextual() ? node.asText() : "";
+        } catch (JsonProcessingException e) {
+            log.warn("AI 미션 요약 JSON 파싱 실패. response={}", response, e);
+            throw new AiException(AiErrorCode.AI_RESPONSE_INVALID);
+        }
+        summary = summary.replaceAll("\\s+", " ").strip();
         summary = summary.replaceAll("^[\"'“”‘’]+|[\"'“”‘’]+$", "").strip();
 
         if (summary.isEmpty() || summary.length() > MissionDescriptionSummarizer.MAX_LENGTH) {
