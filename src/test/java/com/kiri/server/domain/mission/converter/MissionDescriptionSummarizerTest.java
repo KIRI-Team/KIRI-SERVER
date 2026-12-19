@@ -81,6 +81,17 @@ class MissionDescriptionSummarizerTest {
     }
 
     @Test
+    @DisplayName("'행사 개요'처럼 '개요'로 끝나는 소제목도 빼고 본문부터 보여준다.")
+    void brief_skipOverviewHeading() {
+        String text = """
+                행사 개요
+                잠수교를 차 없는 보행교로 바꿔 시민 누구나 걸으며 즐기는 한강의 대표 걷기 축제다.""";
+
+        assertThat(MissionDescriptionSummarizer.summarize(text))
+                .isEqualTo("잠수교를 차 없는 보행교로 바꿔 시민 누구나 걸으며 즐기는 한강의 대표 걷기 축제다.");
+    }
+
+    @Test
     @DisplayName("자르는 자리에 이모지가 걸리면 이모지 가운데서 자르지 않고 그 앞에서 자른다.")
     void brief_doesNotSplitSurrogatePair() {
         String text = "가".repeat(88) + "😀" + "가".repeat(10);
