@@ -61,7 +61,7 @@ class TermServiceTest {
     @Test
     @DisplayName("존재하지 않는 회원이면 MEMBER404_1 예외가 발생한다.")
     void agree_memberNotFound() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(false);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> termService.agree(MEMBER_ID, request(agreement(1L, true))))
                 .isInstanceOf(MemberException.class)
@@ -70,9 +70,24 @@ class TermServiceTest {
     }
 
     @Test
+    @DisplayName("잠금을 얻은 시점에 이미 탈퇴한 회원이면 MEMBER404_1 예외가 발생하고 약관 기록을 저장하지 않는다.")
+    void agree_withdrawnMember() {
+        Member withdrawn = Member.builder().id(MEMBER_ID).build();
+        withdrawn.withdraw();
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(withdrawn));
+
+        assertThatThrownBy(() -> termService.agree(MEMBER_ID, request(agreement(1L, true))))
+                .isInstanceOf(MemberException.class)
+                .extracting("errorCode")
+                .isEqualTo(MemberErrorCode.NOT_FOUND);
+        verify(memberTermRepository, never())
+                .upsertAgreement(any(), any(), anyInt(), anyBoolean(), any());
+    }
+
+    @Test
     @DisplayName("존재하지 않는 약관 ID가 포함되면 TERM404_1 예외가 발생한다.")
     void agree_termNotFound() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         assertThatThrownBy(() -> termService.agree(MEMBER_ID, request(agreement(1L, true), agreement(99L, true))))
@@ -84,7 +99,7 @@ class TermServiceTest {
     @Test
     @DisplayName("필수 약관에 동의하지 않으면 TERM400_1 예외가 발생한다.")
     void agree_requiredNotAgreed() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         assertThatThrownBy(() -> termService.agree(MEMBER_ID, request(agreement(1L, false), agreement(2L, true))))
@@ -96,7 +111,7 @@ class TermServiceTest {
     @Test
     @DisplayName("빈 배열로 요청하면 필수 약관 미동의로 TERM400_1 예외가 발생한다.")
     void agree_emptyAgreements() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         assertThatThrownBy(() -> termService.agree(MEMBER_ID, new TermReqDTO.Agree(List.of())))
@@ -108,7 +123,7 @@ class TermServiceTest {
     @Test
     @DisplayName("요청한 약관마다 현재 버전과 동의 여부로 upsert한다.")
     void agree_upsertsRequestedTerms() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         termService.agree(MEMBER_ID, request(agreement(1L, true), agreement(2L, false)));
@@ -120,7 +135,7 @@ class TermServiceTest {
     @Test
     @DisplayName("요청 순서와 관계없이 약관 ID 순서로 upsert한다.")
     void agree_upsertsInTermIdOrder() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         termService.agree(MEMBER_ID, request(agreement(2L, true), agreement(1L, true)));
@@ -133,7 +148,7 @@ class TermServiceTest {
     @Test
     @DisplayName("요청에 없는 약관은 저장하지 않는다.")
     void agree_skipsUnrequestedTerms() {
-        given(memberRepository.existsById(MEMBER_ID)).willReturn(true);
+        given(memberRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
         given(termRepository.findAllByOrderByIdAsc()).willReturn(List.of(requiredTerm, optionalTerm));
 
         termService.agree(MEMBER_ID, request(agreement(1L, true)));

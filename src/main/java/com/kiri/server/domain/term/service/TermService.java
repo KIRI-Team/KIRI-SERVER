@@ -43,7 +43,11 @@ public class TermService {
     @Transactional
     public void agree(Long memberId, TermReqDTO.Agree request) {
 
-        if (!memberRepository.existsById(memberId)) {
+        // 탈퇴도 회원 행을 잠그고 약관 기록을 지우므로, 같은 잠금을 잡아 탈퇴와 순서대로 처리한다.
+        // 잠금을 얻은 시점에 이미 탈퇴했다면 지워진 약관 기록을 upsert가 다시 만들지 않도록 막는다.
+        Member member = memberRepository.findByIdForUpdate(memberId)
+                .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
+        if (member.isWithdrawn()) {
             throw new MemberException(MemberErrorCode.NOT_FOUND);
         }
 
