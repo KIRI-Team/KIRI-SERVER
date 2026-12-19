@@ -111,7 +111,7 @@ public class MissionConverter {
         return MissionResDTO.Detail.builder()
                 .missionId(mission.getId())
                 .title(mission.getTitle())
-                .description(mission.getDescription())
+                .description(MissionDescriptionSummarizer.display(mission))
                 .category(mission.getCategory())
                 .missionType(mission.getMissionType())
                 .status(mission.getStatus())
