@@ -30,8 +30,9 @@ public class MissionSummaryService {
 
     private static final int BATCH_SIZE = 30;
     private static final int MAX_ATTEMPTS = 3;
+    // 미션 상세는 ENDED도 보여주므로 요약 대상에 넣는다
     private static final Set<MissionStatus> TARGET_STATUSES =
-            EnumSet.of(MissionStatus.ACTIVE, MissionStatus.CHECK_REQUIRED, MissionStatus.DRAFT);
+            EnumSet.of(MissionStatus.ACTIVE, MissionStatus.ENDED, MissionStatus.CHECK_REQUIRED, MissionStatus.DRAFT);
     private static final Set<AiErrorCode> STOP_CODES =
             EnumSet.of(AiErrorCode.AI_NOT_CONFIGURED, AiErrorCode.AI_RATE_LIMIT_EXCEEDED);
 
