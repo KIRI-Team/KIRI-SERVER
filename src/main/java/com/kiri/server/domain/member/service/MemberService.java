@@ -26,9 +26,11 @@ import com.kiri.server.global.apiPayload.exception.ProjectException;
 import com.kiri.server.global.profanity.ProfanityFilter;
 import com.kiri.server.global.security.jwt.JwtProvider;
 import com.kiri.server.global.util.HashUtil;
+import com.kiri.server.global.util.UniqueConstraintUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -86,7 +88,16 @@ public class MemberService {
             throw new ProjectException(MemberErrorCode.DUPLICATE_NICKNAME);
         }
 
-        member.updateNickname(nickname);
+        // 동시 요청이 중복 검사를 함께 통과하면 uk_member_nickname이 막으므로, 커밋 전에 flush해 여기서 409로 변환
+        try {
+            member.updateNickname(nickname);
+            memberRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (UniqueConstraintUtil.isViolated(e, "uk_member_nickname")) {
+                throw new ProjectException(MemberErrorCode.DUPLICATE_NICKNAME);
+            }
+            throw e;
+        }
 
         return MemberConverter.toNicknameResponse(nickname);
     }

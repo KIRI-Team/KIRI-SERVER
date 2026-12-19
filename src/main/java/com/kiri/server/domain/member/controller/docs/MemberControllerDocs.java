@@ -411,17 +411,6 @@ public interface MemberControllerDocs {
                                                     "result": null
                                                 }
                                             """
-                                    ),
-                                    @ExampleObject(
-                                            name = "동시 요청으로 인한 중복",
-                                            value = """
-                                                {
-                                                    "isSuccess": false,
-                                                    "code": "COMMON409_1",
-                                                    "message": "이미 존재하는 데이터이거나 요청이 충돌합니다.",
-                                                    "result": null
-                                                }
-                                            """
                                     )
                             }
                     )

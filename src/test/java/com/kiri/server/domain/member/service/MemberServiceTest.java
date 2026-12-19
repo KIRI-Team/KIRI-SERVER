@@ -33,7 +33,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.postgresql.util.PSQLException;
+import org.postgresql.util.ServerErrorMessage;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -210,6 +213,45 @@ class MemberServiceTest {
         verify(memberRepository).findByIdForUpdate(memberId);
         verify(memberRepository).existsByNickname(nickname);
         verify(member, never()).updateNickname(anyString());
+    }
+
+    @Test
+    @DisplayName("닉네임 설정 실패 - 동시 요청이 중복 검사를 함께 통과해 닉네임 유니크 제약에 막히면 MEMBER409_1")
+    void updateNicknameConcurrentDuplicate() {
+        Long memberId = 1L;
+        String nickname = "nickname";
+        Member member = mock(Member.class);
+
+        when(memberRepository.findByIdForUpdate(memberId)).thenReturn(Optional.of(member));
+        when(memberRepository.existsByNickname(nickname)).thenReturn(false);
+        // 조회 시점엔 없었지만 다른 요청이 먼저 같은 닉네임을 커밋한 상황
+        doThrow(uniqueViolation("23505", "uk_member_nickname")).when(memberRepository).flush();
+
+        ProjectException exception = assertThrows(ProjectException.class,
+                () -> memberService.updateNickname(memberId, new MemberReqDTO.Nickname(nickname)));
+
+        assertThat(exception.getErrorCode()).isEqualTo(MemberErrorCode.DUPLICATE_NICKNAME);
+    }
+
+    @Test
+    @DisplayName("닉네임 설정 실패 - 닉네임 유니크 제약이 아닌 무결성 위반은 바꾸지 않고 그대로 던진다")
+    void updateNicknameOtherIntegrityViolation() {
+        Long memberId = 1L;
+        String nickname = "nickname";
+        Member member = mock(Member.class);
+
+        when(memberRepository.findByIdForUpdate(memberId)).thenReturn(Optional.of(member));
+        when(memberRepository.existsByNickname(nickname)).thenReturn(false);
+        doThrow(uniqueViolation("23505", "uk_member_social")).when(memberRepository).flush();
+
+        assertThatThrownBy(() -> memberService.updateNickname(memberId, new MemberReqDTO.Nickname(nickname)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private static DataIntegrityViolationException uniqueViolation(String sqlState, String constraint) {
+        return new DataIntegrityViolationException("could not execute statement",
+                new PSQLException(new ServerErrorMessage(
+                        "SERROR\0C" + sqlState + "\0Mduplicate key value violates unique constraint\0n" + constraint + "\0")));
     }
 
     @Test

@@ -18,8 +18,10 @@ import com.kiri.server.domain.member.exception.code.MemberErrorCode;
 import com.kiri.server.domain.member.repository.MemberRepository;
 import com.kiri.server.global.apiPayload.exception.ProjectException;
 import com.kiri.server.global.profanity.ProfanityFilter;
+import com.kiri.server.global.util.UniqueConstraintUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,7 +68,15 @@ public class FamilyService {
 
         Family family = FamilyConverter.toFamily(dto.name(), member, inviteCode, inviteToken, inviteExpiresAt);
 
-        familyRepository.save(family);
+        // 동시 요청이 중복 검사를 함께 통과하면 uk_family_name이 막으므로 409로 변환
+        try {
+            familyRepository.saveAndFlush(family);
+        } catch (DataIntegrityViolationException e) {
+            if (UniqueConstraintUtil.isViolated(e, "uk_family_name")) {
+                throw new ProjectException(FamilyErrorCode.DUPLICATE_NAME);
+            }
+            throw e;
+        }
 
         member.joinFamily(family);
 
@@ -198,7 +208,16 @@ public class FamilyService {
             throw new FamilyException(FamilyErrorCode.DUPLICATE_NAME);
         }
 
-        family.updateName(normalizedName);
+        // 동시 요청이 중복 검사를 함께 통과하면 uk_family_name이 막으므로, 커밋 전에 flush해 여기서 409로 변환
+        try {
+            family.updateName(normalizedName);
+            familyRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (UniqueConstraintUtil.isViolated(e, "uk_family_name")) {
+                throw new FamilyException(FamilyErrorCode.DUPLICATE_NAME);
+            }
+            throw e;
+        }
 
         return FamilyConverter.toUpdateNameResponse(family);
     }
