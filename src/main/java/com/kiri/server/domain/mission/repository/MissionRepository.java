@@ -101,4 +101,35 @@ public interface MissionRepository extends JpaRepository<Mission, Long> {
     List<Long> findExpiredMissionIds(@Param("today") LocalDate today);
 
     List<Mission> findBySummaryStatusAndStatusInOrderByIdAsc(DescriptionSummaryStatus summaryStatus, Collection<MissionStatus> statuses, Limit limit);
+
+    // 요약 컬럼만 바꾼다. 요약하는 사이 원문이 바뀌었거나 이미 처리됐으면 0을 돌려준다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Mission m
+               SET m.descriptionSummary = :summary,
+                   m.summaryStatus = :next
+             WHERE m.id = :id
+               AND m.summaryStatus = com.kiri.server.domain.mission.enums.DescriptionSummaryStatus.PENDING
+               AND m.description = :description
+            """)
+    int updateSummaryIfUnchanged(@Param("id") Long id,
+                                 @Param("description") String description,
+                                 @Param("summary") String summary,
+                                 @Param("next") DescriptionSummaryStatus next);
+
+    // 실패 횟수를 올리고, 정해진 횟수에 닿으면 FAILED로 바꾼다. 원문이 바뀌었으면 0을 돌려준다
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Mission m
+               SET m.summaryAttempts = m.summaryAttempts + 1,
+                   m.summaryStatus = CASE WHEN m.summaryAttempts + 1 >= :maxAttempts
+                                          THEN com.kiri.server.domain.mission.enums.DescriptionSummaryStatus.FAILED
+                                          ELSE com.kiri.server.domain.mission.enums.DescriptionSummaryStatus.PENDING END
+             WHERE m.id = :id
+               AND m.summaryStatus = com.kiri.server.domain.mission.enums.DescriptionSummaryStatus.PENDING
+               AND m.description = :description
+            """)
+    int failSummaryIfUnchanged(@Param("id") Long id,
+                               @Param("description") String description,
+                               @Param("maxAttempts") int maxAttempts);
 }

@@ -16,10 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 
 /**
  * 90자로 자르면 문장 중간에서 끊기는 미션 설명만 AI로 요약해 저장한다.
@@ -62,19 +60,24 @@ public class MissionSummaryService {
 
         for (Target target : targets) {
             if (!MissionDescriptionSummarizer.brief(target.description()).truncated()) {
-                update(target, Mission::skipSummary);
+                saveSummary(target, null, DescriptionSummaryStatus.NOT_NEEDED);
                 continue;
             }
             try {
                 String summary = aiService.summarizeMission(target.title(), target.description());
-                update(target, mission -> mission.applySummary(summary));
+                saveSummary(target, summary, DescriptionSummaryStatus.SUMMARIZED);
             } catch (AiException e) {
                 if (STOP_CODES.contains(e.getErrorCode())) {
                     log.warn("미션 설명 요약 중단. code={}", e.getErrorCode().getCode());
                     return;
                 }
                 log.warn("미션 설명 요약 실패. missionId={}", target.id(), e);
-                update(target, mission -> mission.failSummary(MAX_ATTEMPTS));
+                transactionTemplate.executeWithoutResult(status ->
+                        missionRepository.failSummaryIfUnchanged(target.id(), target.description(), MAX_ATTEMPTS));
+                // 요청 자체가 실패하면(네트워크·서버 오류) 남은 미션도 실패할 가능성이 높아 이번 실행을 멈춘다
+                if (e.getErrorCode() == AiErrorCode.AI_REQUEST_FAILED) {
+                    return;
+                }
             }
         }
     }
@@ -87,12 +90,11 @@ public class MissionSummaryService {
                 .toList();
     }
 
-    // 요약하는 사이 원문이 바뀌었으면 이번 결과는 버리고, 다음 실행에서 새 원문으로 다시 요약한다
-    private void update(Target target, Consumer<Mission> action) {
-        transactionTemplate.executeWithoutResult(status -> missionRepository.findById(target.id())
-                .filter(mission -> mission.getSummaryStatus() == DescriptionSummaryStatus.PENDING)
-                .filter(mission -> Objects.equals(mission.getDescription(), target.description()))
-                .ifPresent(action));
+    // 요약하는 사이 원문이 바뀌었으면 조건이 맞지 않아 저장되지 않고, 다음 실행에서 새 원문으로 다시 요약한다.
+    // 요약 컬럼만 UPDATE해서 그 사이 관리자·재수집이 바꾼 다른 컬럼을 덮어쓰지 않는다.
+    private void saveSummary(Target target, String summary, DescriptionSummaryStatus next) {
+        transactionTemplate.executeWithoutResult(status ->
+                missionRepository.updateSummaryIfUnchanged(target.id(), target.description(), summary, next));
     }
 
     private record Target(Long id, String title, String description) {

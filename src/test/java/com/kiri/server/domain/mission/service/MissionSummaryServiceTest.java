@@ -19,14 +19,15 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
-import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,17 +55,16 @@ class MissionSummaryServiceTest {
     @Test
     @DisplayName("잘리지 않는 설명은 AI를 부르지 않고 요약이 필요 없다고 표시한다.")
     void summarizePending_notTruncated() {
-        Mission mission = mission(1L, SHORT);
-        givenPending(mission);
+        givenPending(mission(1L, SHORT));
 
         missionSummaryService.summarizePending();
 
         verify(aiService, never()).summarizeMission(anyString(), anyString());
-        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.NOT_NEEDED);
+        verify(missionRepository).updateSummaryIfUnchanged(1L, SHORT, null, DescriptionSummaryStatus.NOT_NEEDED);
     }
 
     @Test
-    @DisplayName("문장 중간에서 끊기는 설명은 AI로 요약해 저장한다.")
+    @DisplayName("문장 중간에서 끊기는 설명은 AI로 요약해 읽었던 원문 조건으로 저장한다.")
     void summarizePending_truncated() {
         Mission mission = mission(1L, LONG);
         givenPending(mission);
@@ -72,58 +72,53 @@ class MissionSummaryServiceTest {
 
         missionSummaryService.summarizePending();
 
-        assertThat(mission.getDescriptionSummary()).isEqualTo("동시대 미술 전시를 볼 수 있는 미술관이다.");
-        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.SUMMARIZED);
+        verify(missionRepository).updateSummaryIfUnchanged(
+                1L, LONG, "동시대 미술 전시를 볼 수 있는 미술관이다.", DescriptionSummaryStatus.SUMMARIZED);
     }
 
     @Test
-    @DisplayName("AI 응답이 올바르지 않으면 실패 횟수만 늘리고 요약 대기를 유지한다.")
+    @DisplayName("AI 응답이 올바르지 않으면 실패 횟수를 올리고 다음 미션을 계속 요약한다.")
     void summarizePending_invalidResponse() {
-        Mission mission = mission(1L, LONG);
-        givenPending(mission);
-        when(aiService.summarizeMission(anyString(), anyString())).thenThrow(new AiException(AiErrorCode.AI_RESPONSE_INVALID));
+        givenPending(mission(1L, LONG), mission(2L, LONG));
+        when(aiService.summarizeMission(anyString(), anyString()))
+                .thenThrow(new AiException(AiErrorCode.AI_RESPONSE_INVALID))
+                .thenReturn("요약");
 
         missionSummaryService.summarizePending();
 
-        assertThat(mission.getSummaryAttempts()).isEqualTo(1);
-        assertThat(mission.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.PENDING);
+        verify(missionRepository).failSummaryIfUnchanged(1L, LONG, 3);
+        verify(missionRepository).updateSummaryIfUnchanged(2L, LONG, "요약", DescriptionSummaryStatus.SUMMARIZED);
+    }
+
+    @Test
+    @DisplayName("AI 요청 자체가 실패하면 실패 횟수를 올리고 이번 실행을 멈춘다.")
+    void summarizePending_requestFailed() {
+        givenPending(mission(1L, LONG), mission(2L, LONG));
+        when(aiService.summarizeMission(anyString(), anyString()))
+                .thenThrow(new AiException(AiErrorCode.AI_REQUEST_FAILED));
+
+        missionSummaryService.summarizePending();
+
+        verify(aiService, times(1)).summarizeMission(anyString(), anyString());
+        verify(missionRepository).failSummaryIfUnchanged(1L, LONG, 3);
+        verify(missionRepository, never()).failSummaryIfUnchanged(eq(2L), anyString(), anyInt());
     }
 
     @Test
     @DisplayName("AI 키가 없으면 실패 횟수를 늘리지 않고 이번 실행을 멈춘다.")
     void summarizePending_notConfigured() {
-        Mission first = mission(1L, LONG);
-        Mission second = mission(2L, SHORT);
-        when(missionRepository.findBySummaryStatusAndStatusInOrderByIdAsc(eq(DescriptionSummaryStatus.PENDING), any(), any()))
-                .thenReturn(List.of(first, second));
+        givenPending(mission(1L, LONG), mission(2L, SHORT));
         when(aiService.summarizeMission(anyString(), anyString())).thenThrow(new AiException(AiErrorCode.AI_NOT_CONFIGURED));
 
         missionSummaryService.summarizePending();
 
-        assertThat(first.getSummaryAttempts()).isZero();
-        assertThat(second.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.PENDING);
+        verify(missionRepository, never()).failSummaryIfUnchanged(anyLong(), anyString(), anyInt());
+        verify(missionRepository, never()).updateSummaryIfUnchanged(anyLong(), any(), any(), any());
     }
 
-    @Test
-    @DisplayName("요약하는 사이 원문이 바뀌었으면 이번 요약은 저장하지 않는다.")
-    void summarizePending_descriptionChanged() {
-        Mission loaded = mission(1L, LONG);
-        Mission current = mission(1L, LONG + " 내용이 추가됐다.");
+    private void givenPending(Mission... missions) {
         when(missionRepository.findBySummaryStatusAndStatusInOrderByIdAsc(eq(DescriptionSummaryStatus.PENDING), any(), any()))
-                .thenReturn(List.of(loaded));
-        when(missionRepository.findById(1L)).thenReturn(Optional.of(current));
-        when(aiService.summarizeMission(anyString(), anyString())).thenReturn("요약");
-
-        missionSummaryService.summarizePending();
-
-        assertThat(current.getDescriptionSummary()).isNull();
-        assertThat(current.getSummaryStatus()).isEqualTo(DescriptionSummaryStatus.PENDING);
-    }
-
-    private void givenPending(Mission mission) {
-        when(missionRepository.findBySummaryStatusAndStatusInOrderByIdAsc(eq(DescriptionSummaryStatus.PENDING), any(), any()))
-                .thenReturn(List.of(mission));
-        when(missionRepository.findById(mission.getId())).thenReturn(Optional.of(mission));
+                .thenReturn(List.of(missions));
     }
 
     private Mission mission(Long id, String description) {

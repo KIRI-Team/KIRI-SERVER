@@ -279,23 +279,6 @@ public class Mission extends BaseEntity {
         this.reservationUrl = c.reservationUrl();
     }
 
-    public void applySummary(String summary) {
-        this.descriptionSummary = summary;
-        this.summaryStatus = DescriptionSummaryStatus.SUMMARIZED;
-    }
-
-    public void skipSummary() {
-        this.descriptionSummary = null;
-        this.summaryStatus = DescriptionSummaryStatus.NOT_NEEDED;
-    }
-
-    public void failSummary(int maxAttempts) {
-        this.summaryAttempts = summaryAttempts + 1;
-        if (summaryAttempts >= maxAttempts) {
-            this.summaryStatus = DescriptionSummaryStatus.FAILED;
-        }
-    }
-
     private void changeDescription(String next) {
         if (Objects.equals(description, next)) {
             return;

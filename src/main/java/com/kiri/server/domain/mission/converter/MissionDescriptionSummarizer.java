@@ -102,7 +102,12 @@ public final class MissionDescriptionSummarizer {
         if (text.length() <= limit) {
             return new Brief(text, false);
         }
-        String head = text.substring(0, limit - ELLIPSIS.length());
+        int end = limit - ELLIPSIS.length();
+        // 이모지 같은 서로게이트 쌍 가운데서 자르지 않는다
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        String head = text.substring(0, end);
         int lastSpace = head.lastIndexOf(' ');
         if (lastSpace >= head.length() / 2) {
             head = head.substring(0, lastSpace);

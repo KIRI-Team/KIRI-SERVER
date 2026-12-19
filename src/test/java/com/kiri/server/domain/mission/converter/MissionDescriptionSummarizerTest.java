@@ -3,6 +3,7 @@ package com.kiri.server.domain.mission.converter;
 import com.kiri.server.domain.mission.entity.Mission;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -80,6 +81,17 @@ class MissionDescriptionSummarizerTest {
     }
 
     @Test
+    @DisplayName("자르는 자리에 이모지가 걸리면 이모지 가운데서 자르지 않고 그 앞에서 자른다.")
+    void brief_doesNotSplitSurrogatePair() {
+        String text = "가".repeat(88) + "😀" + "가".repeat(10);
+
+        MissionDescriptionSummarizer.Brief brief = MissionDescriptionSummarizer.brief(text);
+
+        assertThat(brief.text()).isEqualTo("가".repeat(88) + "…");
+        assertThat(brief.truncated()).isTrue();
+    }
+
+    @Test
     @DisplayName("null이나 빈 문자열은 그대로 돌려준다.")
     void brief_blank() {
         assertThat(MissionDescriptionSummarizer.summarize(null)).isNull();
@@ -92,7 +104,7 @@ class MissionDescriptionSummarizerTest {
         String longText = "국립현대미술관 서울관은 경복궁과 북촌 사이 옛 국군기무사령부 터에 자리한 미술관으로 회화·설치·영상·디자인 등 "
                 + "다양한 장르의 동시대 미술을 소개하는 기획 전시와 함께 어린이 대상 교육 프로그램도 꾸준히 운영하고 있다.";
         Mission summarized = Mission.builder().description(longText).build();
-        summarized.applySummary("경복궁 옆에서 동시대 미술 전시와 어린이 교육 프로그램을 만날 수 있는 미술관이다.");
+        ReflectionTestUtils.setField(summarized, "descriptionSummary", "경복궁 옆에서 동시대 미술 전시와 어린이 교육 프로그램을 만날 수 있는 미술관이다.");
         Mission pending = Mission.builder().description(longText).build();
 
         assertThat(MissionDescriptionSummarizer.display(summarized))
