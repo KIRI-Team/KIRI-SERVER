@@ -209,6 +209,9 @@ public interface MissionControllerDocs {
                     - bucketState는 로그인한 회원 본인의 버킷 저장 상태입니다. NONE(저장 이력 없음, "버킷에 저장"), SAVED(SAVED·SCHEDULED 버킷 있음, "저장됨"), COMPLETED_ONLY(완료된 버킷만 있음, "다시 버킷에 저장")입니다.
                     - bucketSaved는 bucketState가 SAVED일 때만 true입니다. 가족이 없는 회원은 항상 NONE·false입니다.
                     - averageRating은 이 활동에 별점을 남긴 전체 사용자의 평균(소수 첫째 자리)이고, reviewCount는 그 별점 수입니다. 별점이 없으면 averageRating은 null, reviewCount는 0입니다.
+                    - place.nearestSubway는 장소에서 가장 가까운 지하철 출구입니다. 1km 안에 출구가 없거나 조회에 실패하면 null이고, 이때는 지하철 줄을 숨깁니다.
+                      - stationName은 "광화문역"처럼 "역"까지 포함합니다. lines는 그 출구를 쓰는 호선이고, 알 수 없으면 빈 배열입니다.
+                      - exitNo는 "2", "1-1"처럼 숫자만 내려줍니다. distanceMeters는 장소에서 출구까지 직선거리(m)라 실제 도보 거리보다 짧습니다.
                     """
     )
     @ApiResponses(value = {
@@ -246,7 +249,13 @@ public interface MissionControllerDocs {
                                           "name": "국립현대미술관 서울",
                                           "address": "서울특별시 종로구 삼청로 30",
                                           "latitude": 37.5786,
-                                          "longitude": 126.98
+                                          "longitude": 126.98,
+                                          "nearestSubway": {
+                                            "stationName": "안국역",
+                                            "lines": ["3호선"],
+                                            "exitNo": "1",
+                                            "distanceMeters": 812
+                                          }
                                         },
                                         "steps": [
                                           { "title": "상설 전시 관람하기", "description": "마음에 드는 작품 고르기" }
