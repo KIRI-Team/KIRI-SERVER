@@ -8,7 +8,9 @@ import com.kiri.server.admin.auth.entity.Admin;
 import com.kiri.server.admin.auth.repository.AdminRepository;
 import com.kiri.server.admin.common.AdminErrorCode;
 import com.kiri.server.admin.common.AdminException;
+import com.kiri.server.global.util.UniqueConstraintUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,11 +42,20 @@ public class AdminAccountService {
         if (adminRepository.existsByLoginId(request.loginId())) {
             throw new AdminException(AdminErrorCode.DUPLICATE_LOGIN_ID);
         }
-        Admin admin = adminRepository.save(Admin.builder()
-                .loginId(request.loginId())
-                .passwordHash(passwordEncoder.encode(request.password()))
-                .name(request.name().strip())
-                .build());
+        // 동시 요청이 중복 검사를 함께 통과하면 uk_admin_login_id가 막으므로 409로 변환
+        Admin admin;
+        try {
+            admin = adminRepository.saveAndFlush(Admin.builder()
+                    .loginId(request.loginId())
+                    .passwordHash(passwordEncoder.encode(request.password()))
+                    .name(request.name().strip())
+                    .build());
+        } catch (DataIntegrityViolationException e) {
+            if (UniqueConstraintUtil.isViolated(e, "uk_admin_login_id")) {
+                throw new AdminException(AdminErrorCode.DUPLICATE_LOGIN_ID);
+            }
+            throw e;
+        }
         adminAuditLogger.log(actorId, AuditAction.CREATE, AuditTargetType.ADMIN, admin.getId(), null, null,
                 Map.of("loginId", admin.getLoginId(), "name", admin.getName()));
         return AdminAuthDTO.AdminInfo.of(admin);

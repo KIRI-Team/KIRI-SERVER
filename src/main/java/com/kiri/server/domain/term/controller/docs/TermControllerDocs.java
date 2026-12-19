@@ -145,21 +145,6 @@ public interface TermControllerDocs {
                                     }
                                     """)
                     )
-            ),
-            @io.swagger.v3.oas.annotations.responses.ApiResponse(
-                    responseCode = "409",
-                    description = "동시 요청으로 같은 약관의 동의 내역이 중복 저장되려는 경우",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "COMMON409_1",
-                                      "message": "이미 존재하는 데이터이거나 요청이 충돌합니다.",
-                                      "result": null
-                                    }
-                                    """)
-                    )
             )
     })
     ApiResponse<Void> agree(

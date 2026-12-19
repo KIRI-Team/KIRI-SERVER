@@ -58,15 +58,4 @@ public class MemberTerm extends BaseEntity {
     public boolean isAgreedTo(Term term) {
         return agreedAt != null && term.getVersion().equals(termVersion);
     }
-
-    // 동의 상태 갱신
-    // 이미 같은 버전에 동의한 상태로 다시 동의하면 최초 동의일자를 유지
-    public void updateAgreement(boolean isAgreed, Term term) {
-        if (!isAgreed) {
-            this.agreedAt = null;
-        } else if (!isAgreedTo(term)) {
-            this.agreedAt = LocalDateTime.now();
-        }
-        this.termVersion = term.getVersion();
-    }
 }

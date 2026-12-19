@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,8 +43,13 @@ public class TermService {
     @Transactional
     public void agree(Long memberId, TermReqDTO.Agree request) {
 
-        Member member = memberRepository.findById(memberId)
+        // 탈퇴도 회원 행을 잠그고 약관 기록을 지우므로, 같은 잠금을 잡아 탈퇴와 순서대로 처리한다.
+        // 잠금을 얻은 시점에 이미 탈퇴했다면 지워진 약관 기록을 upsert가 다시 만들지 않도록 막는다.
+        Member member = memberRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
+        if (member.isWithdrawn()) {
+            throw new MemberException(MemberErrorCode.NOT_FOUND);
+        }
 
         List<TermReqDTO.Agreement> agreements =
                 (request == null || request.agreements() == null) ? List.of() : request.agreements();
@@ -60,7 +66,7 @@ public class TermService {
         validateTermsExist(requested.keySet(), termMap);
         validateRequiredAgreed(terms, requested);
 
-        saveAgreements(member, requested, termMap);
+        saveAgreements(memberId, requested, terms);
     }
 
     private void validateTermsExist(Set<Long> requestedTermIds, Map<Long, Term> termMap) {
@@ -83,22 +89,15 @@ public class TermService {
     }
 
 
-    private void saveAgreements(Member member, Map<Long, Boolean> requested, Map<Long, Term> termMap) {
+    // 조회 후 저장하면 동시 요청끼리 둘 다 "없음"으로 보고 저장하다 유니크 제약에 막히므로, 약관마다 upsert 한 번으로 처리
+    // 약관 ID 순서(terms 정렬 순)로 처리해 같은 회원의 동시 요청끼리 행 잠금 순서가 엇갈리지 않게 한다
+    private void saveAgreements(Long memberId, Map<Long, Boolean> requested, List<Term> terms) {
 
-        Map<Long, MemberTerm> existing = memberTermRepository.findAllByMember(member).stream()
-                .collect(Collectors.toMap(
-                        memberTerm -> memberTerm.getTerm().getId(),
-                        memberTerm -> memberTerm,
-                        (first, second) -> first));
-
-        for (Map.Entry<Long, Boolean> entry : requested.entrySet()) {
-            MemberTerm memberTerm = existing.get(entry.getKey());
-
-            if (memberTerm != null) {
-                memberTerm.updateAgreement(entry.getValue(), termMap.get(entry.getKey()));
-            } else {
-                memberTermRepository.save(TermConverter.toMemberTerm(
-                        member, termMap.get(entry.getKey()), entry.getValue()));
+        LocalDateTime now = LocalDateTime.now();
+        for (Term term : terms) {
+            Boolean isAgreed = requested.get(term.getId());
+            if (isAgreed != null) {
+                memberTermRepository.upsertAgreement(memberId, term.getId(), term.getVersion(), isAgreed, now);
             }
         }
     }
