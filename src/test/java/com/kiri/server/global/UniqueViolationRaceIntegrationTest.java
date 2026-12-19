@@ -49,6 +49,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -255,9 +256,11 @@ class UniqueViolationRaceIntegrationTest {
     private Throwable raceAgainstUncommitted(Runnable otherWrite, Callable<?> request) throws Exception {
         CountDownLatch written = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger otherPid = new AtomicInteger();
 
         Future<?> otherTx = executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             otherWrite.run();
+            otherPid.set(jdbcTemplate.queryForObject("SELECT pg_backend_pid()", Integer.class));
             written.countDown();
             awaitQuietly(release);
         }));
@@ -267,7 +270,7 @@ class UniqueViolationRaceIntegrationTest {
         }
 
         Future<?> target = executor.submit(request);
-        boolean blocked = waitUntilBlocked(target);
+        boolean blocked = waitUntilBlocked(target, otherPid.get());
         release.countDown();
         otherTx.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
@@ -280,10 +283,12 @@ class UniqueViolationRaceIntegrationTest {
         }
     }
 
-    private boolean waitUntilBlocked(Future<?> target) throws InterruptedException {
+    // DB 전체의 대기 잠금을 세면 무관한 세션의 대기도 잡히므로, 다른 요청 세션에 막혀 대기 중인 세션만 센다.
+    private boolean waitUntilBlocked(Future<?> target, int blockerPid) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(TIMEOUT_SECONDS);
         while (System.nanoTime() < deadline && !target.isDone()) {
-            Integer waiting = jdbcTemplate.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class);
+            Integer waiting = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))", Integer.class, blockerPid);
             if (waiting != null && waiting > 0) {
                 return true;
             }
