@@ -14,9 +14,10 @@ public final class MissionDescriptionSummarizer {
     private static final String ELLIPSIS = "…";
     private static final String TRAILING_JOINERS = ",·/(-~";
 
-    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[가-힣A-Za-z)\\]'\"”’][.!?。])\\s+");
+    // 문장부호 뒤에 닫는 따옴표·괄호가 와도('…공간이다.” ') 문장 경계로 본다. '2026. 10.' 같은 날짜는 앞이 숫자라 나누지 않는다
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[가-힣A-Za-z)\\]'\"”’][.!?。]['\"”’)\\]]?)\\s+");
     // '~다', '~요'로 끝나면 문장으로 본다. 단 '행사 개요'처럼 '개요'로 끝나는 소제목은 문장이 아니다
-    private static final Pattern TERMINAL = Pattern.compile("[.!?。]$|다$|(?<!개)요$");
+    private static final Pattern TERMINAL = Pattern.compile("[.!?。]['\"”’)\\]]?$|다$|(?<!개)요$");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern NOTE_LINE = Pattern.compile(
             "^(?:[※*■□▶▷◆◇○●•\\-]|(?:기간|일시|일정|날짜|시간|장소|위치|대상|요금|참가비|비용|입장료|관람료|문의|주최|주관|후원"

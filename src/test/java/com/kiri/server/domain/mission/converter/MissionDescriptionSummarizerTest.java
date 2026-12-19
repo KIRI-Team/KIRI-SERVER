@@ -81,6 +81,17 @@ class MissionDescriptionSummarizerTest {
     }
 
     @Test
+    @DisplayName("문장부호 뒤에 닫는 따옴표가 와도 문장 경계로 보고, 들어가는 문장까지만 보여준다.")
+    void brief_closingQuote() {
+        String sentence = "“이 미술관은 다양한 현대 미술 작품을 소개하며 가족이 함께 전시와 교육 프로그램을 즐길 수 있는 공간이다.”";
+
+        MissionDescriptionSummarizer.Brief brief = MissionDescriptionSummarizer.brief(sentence + " " + sentence);
+
+        assertThat(brief.text()).isEqualTo(sentence);
+        assertThat(brief.truncated()).isFalse();
+    }
+
+    @Test
     @DisplayName("'행사 개요'처럼 '개요'로 끝나는 소제목도 빼고 본문부터 보여준다.")
     void brief_skipOverviewHeading() {
         String text = """
