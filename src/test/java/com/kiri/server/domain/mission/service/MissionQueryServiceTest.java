@@ -27,6 +27,9 @@ import com.kiri.server.domain.mission.repository.MissionFeedRepository.BaseLocat
 import com.kiri.server.domain.mission.repository.MissionRepository;
 import com.kiri.server.domain.place.entity.Place;
 import com.kiri.server.domain.place.enums.PlaceType;
+import com.kiri.server.domain.subway.dto.SubwayExit;
+import com.kiri.server.domain.subway.service.SubwayExitFinder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -85,13 +88,20 @@ class MissionQueryServiceTest {
     @Mock
     private com.kiri.server.domain.review.repository.ReviewRepository reviewRepository;
 
+    @Mock
+    private SubwayExitFinder subwayExitFinder;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private MissionQueryService missionQueryService;
 
     @BeforeEach
     void setUp() {
         missionQueryService = new MissionQueryService(missionRepository, missionFeedRepository,
                 missionChecklistItemRepository, externalRecordRepository, memberRepository, bucketItemRepository,
-                kiriPickRepository, reviewRepository, new NearbyMissionFinder(missionRepository), CLOCK);
+                kiriPickRepository, reviewRepository, new NearbyMissionFinder(missionRepository), CLOCK,
+                subwayExitFinder, transactionManager);
     }
 
     @Test
@@ -266,6 +276,28 @@ class MissionQueryServiceTest {
                 .extracting(MissionResDTO.Detail::bucketSaved, MissionResDTO.Detail::bucketState,
                         MissionResDTO.Detail::averageRating, MissionResDTO.Detail::reviewCount)
                 .containsExactly(false, BucketSaveState.NONE, 4.3, 3);
+    }
+
+    @Test
+    @DisplayName("상세 장소에 가장 가까운 지하철 출구를 담고, 없으면 null이다.")
+    void getDetail_nearestSubway() {
+        Mission mission = mission(10L, MissionStatus.ACTIVE);
+        given(missionRepository.findWithPlaceById(10L)).willReturn(Optional.of(mission));
+        given(missionChecklistItemRepository.findAllByMissionOrderByItemTypeAscDisplayOrderAsc(mission)).willReturn(List.of());
+        given(externalRecordRepository.findFirstByMissionAndSourceUrlIsNotNullOrderByIdAsc(mission)).willReturn(Optional.empty());
+        given(reviewRepository.findMissionRating(10L)).willReturn(rating(null, 0L));
+        given(subwayExitFinder.findNearest(37.5444, 127.0374))
+                .willReturn(Optional.of(new SubwayExit("서울숲역", List.of("수인분당선"), "4", 621)));
+
+        MissionResDTO.Detail detail = missionQueryService.getDetail(MEMBER_ID, 10L);
+
+        assertThat(detail.place().nearestSubway())
+                .extracting(MissionResDTO.NearestSubway::stationName, MissionResDTO.NearestSubway::lines,
+                        MissionResDTO.NearestSubway::exitNo, MissionResDTO.NearestSubway::distanceMeters)
+                .containsExactly("서울숲역", List.of("수인분당선"), "4", 621);
+
+        given(subwayExitFinder.findNearest(37.5444, 127.0374)).willReturn(Optional.empty());
+        assertThat(missionQueryService.getDetail(MEMBER_ID, 10L).place().nearestSubway()).isNull();
     }
 
     @Test
