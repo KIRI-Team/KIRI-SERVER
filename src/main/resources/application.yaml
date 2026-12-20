@@ -124,8 +124,8 @@ kma:
 kakao-local:
   base-url: https://dapi.kakao.com
   rest-api-key: ${KAKAO_REST_API_KEY:}
-  connect-timeout: 1s
-  read-timeout: 1s
+  connect-timeout: 500ms
+  read-timeout: 500ms
 
 aws:
   s3:
