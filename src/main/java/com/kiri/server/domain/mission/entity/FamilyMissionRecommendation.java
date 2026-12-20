@@ -1,6 +1,7 @@
 package com.kiri.server.domain.mission.entity;
 
 import com.kiri.server.domain.family.entity.Family;
+import com.kiri.server.domain.question.entity.MemberAnswer;
 import com.kiri.server.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -49,12 +50,21 @@ public class FamilyMissionRecommendation extends BaseEntity {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "basis_member_answer_id")
+    private MemberAnswer basisAnswer;
+
     public void markCompleted(LocalDateTime completedAt) {
         this.completedAt = completedAt;
+    }
+
+    public void recordBasis(MemberAnswer basisAnswer) {
+        this.basisAnswer = basisAnswer;
     }
 
     public void replaceMission(Mission mission, BigDecimal recommendationScore) {
         this.mission = mission;
         this.recommendationScore = recommendationScore;
+        this.basisAnswer = null;
     }
 }
