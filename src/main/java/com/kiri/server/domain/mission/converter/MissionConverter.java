@@ -102,7 +102,9 @@ public class MissionConverter {
     }
 
     public static MissionResDTO.Detail toDetail(Mission mission, List<MissionChecklistItem> items, String sourceUrl,
-                                                BucketSaveState bucketState, Double averageRating, int reviewCount) {
+                                                BucketSaveState bucketState, Double averageRating, int reviewCount,
+                                                boolean weeklyMission,
+                                                MissionResDTO.RecommendationReason recommendationReason) {
         Place place = mission.getPlace();
         boolean usePlaceHours = mission.getOpeningTime() == null && mission.getClosingTime() == null;
         LocalTime openingTime = usePlaceHours ? place.getOpeningTime() : mission.getOpeningTime();
@@ -133,6 +135,8 @@ public class MissionConverter {
                 .bucketState(bucketState)
                 .averageRating(averageRating)
                 .reviewCount(reviewCount)
+                .weeklyMission(weeklyMission)
+                .recommendationReason(recommendationReason)
                 .build();
     }
 

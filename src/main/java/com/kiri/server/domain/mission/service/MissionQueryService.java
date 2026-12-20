@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -64,6 +65,7 @@ public class MissionQueryService {
     private final KiriPickRepository kiriPickRepository;
     private final ReviewRepository reviewRepository;
     private final NearbyMissionFinder nearbyMissionFinder;
+    private final RecommendationReasonReader recommendationReasonReader;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -122,9 +124,13 @@ public class MissionQueryService {
         long reviewCount = rating.getReviewCount();
         Double averageRating = reviewCount == 0 ? null : Math.round(rating.getAverageRating() * 10) / 10.0;
 
+        Optional<RecommendationReasonReader.WeeklyMission> weeklyMission = recommendationReasonReader.read(memberId, missionId);
+
         return MissionConverter.toDetail(mission,
                 missionChecklistItemRepository.findAllByMissionOrderByItemTypeAscDisplayOrderAsc(mission),
-                sourceUrl, bucketState, averageRating, (int) reviewCount);
+                sourceUrl, bucketState, averageRating, (int) reviewCount,
+                weeklyMission.isPresent(),
+                weeklyMission.map(RecommendationReasonReader.WeeklyMission::recommendationReason).orElse(null));
     }
 
     // 일정 없이 미션 장소 기준으로 조회하므로 취향·컨디션 없이 가까운 순 (MIS-07)
