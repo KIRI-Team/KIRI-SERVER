@@ -693,6 +693,10 @@ public interface MissionControllerDocs {
                     3. 조회한 회원이 속한 가족 정보를 확인합니다. 가족공간에 속하지 않았으면 404(FAMILY404_1)입니다.
                     4. 해당 가족의 이번 주(현재 기간) 추천 미션 1개를 조회하고, 연결된 Mission 정보를 응답으로 변환합니다.
                     5. 이번 주 추천 미션이 아직 없으면 result는 null입니다.
+
+                    ## 값 규칙
+                    - recommendationReason은 추천 근거가 된 가족 답변이 있으면 마마가 "한강 보면서 천천히 걷기"라고 답해서 추천했어요 처럼 만듭니다. 답변은 20자가 넘으면 줄이고 '…'를 붙입니다.
+                    - 근거 답변이 없거나 답변한 구성원이 탈퇴했으면 미션에 저장된 추천 문구를 내려주고, 그것도 없으면 null입니다.
                     """
     )
     @ApiResponses(value = {
@@ -715,7 +719,7 @@ public interface MissionControllerDocs {
                                                         "description": "가족과 함께 가까운 공원을 산책해 보세요.",
                                                         "category": "OUTDOOR",
                                                         "imageUrl": "https://example.com/mission1.png",
-                                                        "recommendationReason": "가족 구성원들의 야외 활동 선호도가 높아요.",
+                                                        "recommendationReason": "마마가 \\"한강 보면서 천천히 걷기\\"라고 답해서 추천했어요",
                                                         "score": 0.9234567890
                                                       }
                                                     }

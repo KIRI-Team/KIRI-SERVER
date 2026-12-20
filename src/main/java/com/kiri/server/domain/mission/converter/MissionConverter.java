@@ -141,13 +141,17 @@ public class MissionConverter {
     }
 
     public static MissionResDTO.Recommendation toRecommendation(Mission mission, BigDecimal score) {
+        return toRecommendation(mission, score, null);
+    }
+
+    public static MissionResDTO.Recommendation toRecommendation(Mission mission, BigDecimal score, String answerReason) {
         return MissionResDTO.Recommendation.builder()
                 .missionId(mission.getId())
                 .title(mission.getTitle())
                 .description(mission.getDescription())
                 .category(mission.getCategory())
                 .imageUrl(mission.getImageUrl())
-                .recommendationReason(mission.getRecommendationReason())
+                .recommendationReason(answerReason != null ? answerReason : mission.getRecommendationReason())
                 .score(score)
                 .build();
     }

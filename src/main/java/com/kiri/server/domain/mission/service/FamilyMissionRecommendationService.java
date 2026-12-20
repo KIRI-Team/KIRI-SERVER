@@ -10,6 +10,7 @@ import com.kiri.server.domain.member.exception.code.MemberErrorCode;
 import com.kiri.server.domain.member.repository.MemberRepository;
 import com.kiri.server.domain.mission.converter.FamilyMissionRecommendationConverter;
 import com.kiri.server.domain.mission.converter.MissionConverter;
+import com.kiri.server.domain.mission.converter.RecommendationReasonConverter;
 import com.kiri.server.domain.mission.dto.MissionResDTO;
 import com.kiri.server.domain.mission.entity.FamilyMissionRecommendation;
 import com.kiri.server.domain.mission.entity.Mission;
@@ -86,7 +87,7 @@ public class FamilyMissionRecommendationService {
     private MissionResDTO.Recommendation getRecommendationsByFamilyId(Long familyId) {
         LocalDateTime now = LocalDateTime.now(SEOUL_ZONE);
 
-        return familyMissionRecommendationRepository.findFirstByFamilyIdAndStartedAtLessThanEqualAndEndedAtGreaterThanOrderByStartedAtDesc(familyId, now, now).map(recommendation -> MissionConverter.toRecommendation(recommendation.getMission(), recommendation.getRecommendationScore())).orElse(null);
+        return familyMissionRecommendationRepository.findFirstByFamilyIdAndStartedAtLessThanEqualAndEndedAtGreaterThanOrderByStartedAtDesc(familyId, now, now).map(recommendation -> MissionConverter.toRecommendation(recommendation.getMission(), recommendation.getRecommendationScore(), RecommendationReasonConverter.toSentence(RecommendationReasonConverter.usableBasis(recommendation)))).orElse(null);
     }
 
     @Transactional
