@@ -64,7 +64,8 @@ public class NotificationSettingService {
                 .orElseThrow(() -> new MemberException(MemberErrorCode.NOT_FOUND));
 
         return memberSettingRepository.findByMember(member).orElseGet(() -> {
-            memberSettingRepository.insertDefaultIfAbsent(member.getId());
+            MemberSetting defaults = SettingConverter.toMemberSetting(member);
+            memberSettingRepository.insertIfAbsent(member.getId(), defaults.getIsAllNotificationEnabled(), defaults.getRegularNotificationTime());
             return memberSettingRepository.findByMemberId(member.getId()).orElseThrow();
         });
     }
