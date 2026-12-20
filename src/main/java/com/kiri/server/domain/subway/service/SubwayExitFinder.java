@@ -24,6 +24,9 @@ public class SubwayExitFinder {
 
     // 이보다 멀면 화면에서 숨김 (PM 확인 전 제안값)
     static final int MAX_DISTANCE_METERS = 1000;
+    // 이름과 출구번호가 같아도 이보다 떨어져 있으면 다른 출구로 봄 (예: 2호선·경의중앙선 신촌역)
+    static final double SAME_EXIT_METERS = 50;
+    private static final double EARTH_RADIUS_METERS = 6_371_000;
     private static final String EXIT_QUERY = "지하철출구";
     private static final String EXIT_CATEGORY = "지하철출구";
     // "광화문역 5호선 2번출구", "을지로입구역 2호선 1-1번출구", "OO역 3번출구"
@@ -66,6 +69,7 @@ public class SubwayExitFinder {
         List<String> lines = new ArrayList<>();
         exits.stream()
                 .filter(exit -> exit.stationName().equals(nearest.stationName()) && exit.exitNo().equals(nearest.exitNo()))
+                .filter(exit -> exit == nearest || isNear(exit, nearest))
                 .map(ParsedExit::line)
                 .filter(Objects::nonNull)
                 .filter(line -> !lines.contains(line))
@@ -83,9 +87,24 @@ public class SubwayExitFinder {
             return Optional.empty();
         }
         String line = matcher.group(2).isBlank() ? null : matcher.group(2);
-        return Optional.of(new ParsedExit(matcher.group(1), line, matcher.group(3), place.distance()));
+        return Optional.of(new ParsedExit(matcher.group(1), line, matcher.group(3), place.distance(),
+                place.latitude(), place.longitude()));
     }
 
-    private record ParsedExit(String stationName, String line, String exitNo, int distanceMeters) {
+    // 좌표를 모르면 같은 출구인지 알 수 없으므로 합치지 않음
+    private static boolean isNear(ParsedExit a, ParsedExit b) {
+        if (a.latitude() == null || a.longitude() == null || b.latitude() == null || b.longitude() == null) {
+            return false;
+        }
+        double dLat = Math.toRadians(b.latitude() - a.latitude());
+        double dLng = Math.toRadians(b.longitude() - a.longitude());
+        double h = Math.pow(Math.sin(dLat / 2), 2)
+                + Math.cos(Math.toRadians(a.latitude())) * Math.cos(Math.toRadians(b.latitude()))
+                * Math.pow(Math.sin(dLng / 2), 2);
+        return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(h))) <= SAME_EXIT_METERS;
+    }
+
+    private record ParsedExit(String stationName, String line, String exitNo, int distanceMeters,
+                              Double latitude, Double longitude) {
     }
 }

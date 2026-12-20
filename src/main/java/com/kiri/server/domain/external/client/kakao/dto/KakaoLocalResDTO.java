@@ -6,7 +6,9 @@ public class KakaoLocalResDTO {
     public record Place(
             String placeName,
             String categoryName,
-            Integer distance
+            Integer distance,
+            Double latitude,
+            Double longitude
     ) {
     }
 }
