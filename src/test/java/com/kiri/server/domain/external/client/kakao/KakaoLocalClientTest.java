@@ -72,6 +72,27 @@ class KakaoLocalClientTest {
                         org.assertj.core.groups.Tuple.tuple("광화문역 5호선 2번출구", 70),
                         org.assertj.core.groups.Tuple.tuple("경복궁역 3호선 5번출구", 435));
         assertThat(places.getFirst().categoryName()).endsWith("지하철출구");
+        assertThat(places.getFirst())
+                .extracting(KakaoLocalResDTO.Place::latitude, KakaoLocalResDTO.Place::longitude)
+                .containsExactly(37.5719, 126.9767);
+    }
+
+    @Test
+    @DisplayName("범위를 벗어난 좌표는 null로 변환한다.")
+    void searchKeywordNearby_outOfRangeCoordinate() {
+        Fixture fixture = fixture(REST_API_KEY);
+        fixture.server.expect(anything()).andRespond(withSuccess("""
+                {"documents":[
+                  {"place_name":"종로3가역 3호선 4번출구","category_name":"교통,수송 > 지하철,전철 > 지하철출구","distance":"199","x":"486.992","y":"37.5711"},
+                  {"place_name":"종로3가역 1호선 3번출구","category_name":"교통,수송 > 지하철,전철 > 지하철출구","distance":"230","x":"126.9913","y":"NaN"}
+                ],"meta":{"is_end":true}}
+                """, MediaType.APPLICATION_JSON));
+
+        List<KakaoLocalResDTO.Place> places = fixture.client.searchKeywordNearby("지하철출구", 37.5725, 126.9768, 1000);
+
+        assertThat(places.get(0).longitude()).isNull();
+        assertThat(places.get(0).latitude()).isEqualTo(37.5711);
+        assertThat(places.get(1).latitude()).isNull();
     }
 
     @Test
