@@ -102,6 +102,11 @@ public class MissionConverter {
     }
 
     public static MissionResDTO.Detail toDetail(Mission mission, List<MissionChecklistItem> items, String sourceUrl,
+                                                BucketSaveState bucketState, Double averageRating, int reviewCount) {
+        return toDetail(mission, items, sourceUrl, bucketState, averageRating, reviewCount, false, null);
+    }
+
+    public static MissionResDTO.Detail toDetail(Mission mission, List<MissionChecklistItem> items, String sourceUrl,
                                                 BucketSaveState bucketState, Double averageRating, int reviewCount,
                                                 boolean weeklyMission,
                                                 MissionResDTO.RecommendationReason recommendationReason) {
