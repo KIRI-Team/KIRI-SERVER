@@ -31,4 +31,12 @@ public class MemberSetting extends BaseEntity {
     @Column(name = "regular_notification_time", nullable = false)
     @Builder.Default
     private LocalTime regularNotificationTime = LocalTime.of(20,0);
+
+    public void updateAllNotificationEnabled(boolean enabled) {
+        this.isAllNotificationEnabled = enabled;
+    }
+
+    public void updateRegularNotificationTime(LocalTime time) {
+        this.regularNotificationTime = time;
+    }
 }
