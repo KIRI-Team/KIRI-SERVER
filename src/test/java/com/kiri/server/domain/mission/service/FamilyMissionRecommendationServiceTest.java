@@ -14,6 +14,7 @@ import com.kiri.server.domain.mission.exception.MissionException;
 import com.kiri.server.domain.mission.repository.FamilyMissionRecommendationRepository;
 import com.kiri.server.domain.mission.repository.MissionRepository;
 import com.kiri.server.domain.notification.service.NotificationService;
+import com.kiri.server.domain.question.entity.MemberAnswer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -186,6 +187,45 @@ class FamilyMissionRecommendationServiceTest {
         MissionResDTO.Recommendation result = familyMissionRecommendationService.getRecommendationsByMemberId(MEMBER_ID);
 
         assertNull(result);
+    }
+
+    @Test
+    @DisplayName("추천 근거 답변이 있으면 그 답변으로 추천 사유 문장을 만든다.")
+    void getRecommendationsByMemberIdReturnsAnswerReason() {
+        Mission mission = createMission(1L);
+        Member author = Member.builder().id(3L).nickname("마마").family(family).build();
+        FamilyMissionRecommendation recommendation = createWeeklyRecommendation(mission);
+        recommendation.recordBasis(MemberAnswer.builder().id(30L).member(author).content("한강 보면서 천천히 걷기").build());
+
+        when(memberRepository.findByIdAndDeletedAtIsNull(MEMBER_ID)).thenReturn(Optional.of(member));
+        when(member.getFamily()).thenReturn(family);
+        when(family.getId()).thenReturn(FAMILY_ID);
+        when(familyMissionRecommendationRepository.findFirstByFamilyIdAndStartedAtLessThanEqualAndEndedAtGreaterThanOrderByStartedAtDesc(eq(FAMILY_ID), any(LocalDateTime.class), any(LocalDateTime.class))).thenReturn(Optional.of(recommendation));
+
+        MissionResDTO.Recommendation result = familyMissionRecommendationService.getRecommendationsByMemberId(MEMBER_ID);
+
+        assertEquals(1L, result.missionId());
+        assertEquals("마마가 \"한강 보면서 천천히 걷기\"라고 답해서 추천했어요", result.recommendationReason());
+    }
+
+    @Test
+    @DisplayName("미션이 교체되면 이전 미션의 추천 근거 답변을 지운다.")
+    void replaceWeeklyMissionClearsBasis() {
+        Mission currentMission = createMission(1L);
+        when(currentMission.getStatus()).thenReturn(MissionStatus.CANCELLED);
+        Mission replacementMission = createMission(2L);
+
+        FamilyMissionRecommendation recommendation = createWeeklyRecommendation(currentMission);
+        recommendation.recordBasis(MemberAnswer.builder().id(30L).content("한강 보면서 천천히 걷기").build());
+
+        when(familyMissionRecommendationRepository.findCurrentRecommendationForUpdate(eq(FAMILY_ID), any(LocalDateTime.class))).thenReturn(Optional.of(recommendation));
+        when(missionRecommendationService.recommendByFamilyId(FAMILY_ID, 1L)).thenReturn(List.of(createRecommendation(2L, "0.95")));
+        when(missionRepository.findById(2L)).thenReturn(Optional.of(replacementMission));
+
+        familyMissionRecommendationService.replaceWeeklyMission(FAMILY_ID);
+
+        assertEquals(2L, recommendation.getMission().getId());
+        assertNull(recommendation.getBasisAnswer());
     }
 
     @Test

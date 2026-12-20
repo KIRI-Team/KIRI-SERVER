@@ -85,13 +85,17 @@ class MissionQueryServiceTest {
     @Mock
     private com.kiri.server.domain.review.repository.ReviewRepository reviewRepository;
 
+    @Mock
+    private RecommendationReasonReader recommendationReasonReader;
+
     private MissionQueryService missionQueryService;
 
     @BeforeEach
     void setUp() {
         missionQueryService = new MissionQueryService(missionRepository, missionFeedRepository,
                 missionChecklistItemRepository, externalRecordRepository, memberRepository, bucketItemRepository,
-                kiriPickRepository, reviewRepository, new NearbyMissionFinder(missionRepository), CLOCK);
+                kiriPickRepository, reviewRepository, new NearbyMissionFinder(missionRepository),
+                recommendationReasonReader, CLOCK);
     }
 
     @Test
@@ -380,6 +384,44 @@ class MissionQueryServiceTest {
     }
 
     @Test
+    @DisplayName("내 가족의 이번 주 미션이면 weeklyMission이 true이고 추천 사유를 담는다.")
+    void getDetail_weeklyMission() {
+        Mission mission = mission(10L, MissionStatus.ACTIVE);
+        given(missionRepository.findWithPlaceById(10L)).willReturn(Optional.of(mission));
+        given(missionChecklistItemRepository.findAllByMissionOrderByItemTypeAscDisplayOrderAsc(mission)).willReturn(List.of());
+        given(externalRecordRepository.findFirstByMissionAndSourceUrlIsNotNullOrderByIdAsc(mission)).willReturn(Optional.empty());
+        given(reviewRepository.findMissionRating(10L)).willReturn(rating(null, 0L));
+        MissionResDTO.RecommendationReason reason = MissionResDTO.RecommendationReason.builder()
+                .question("이번 주 가족과 함께 한 시간의 여유가 생기면 무엇을 하고 싶나요?")
+                .questionDate(LocalDate.of(2026, 10, 15))
+                .answers(List.of())
+                .build();
+        given(recommendationReasonReader.read(MEMBER_ID, 10L))
+                .willReturn(Optional.of(new RecommendationReasonReader.WeeklyMission(reason)));
+
+        MissionResDTO.Detail detail = missionQueryService.getDetail(MEMBER_ID, 10L);
+
+        assertThat(detail.weeklyMission()).isTrue();
+        assertThat(detail.recommendationReason()).isEqualTo(reason);
+    }
+
+    @Test
+    @DisplayName("이번 주 미션이 아니면 weeklyMission은 false이고 추천 사유는 null이다.")
+    void getDetail_notWeeklyMission() {
+        Mission mission = mission(10L, MissionStatus.ACTIVE);
+        given(missionRepository.findWithPlaceById(10L)).willReturn(Optional.of(mission));
+        given(missionChecklistItemRepository.findAllByMissionOrderByItemTypeAscDisplayOrderAsc(mission)).willReturn(List.of());
+        given(externalRecordRepository.findFirstByMissionAndSourceUrlIsNotNullOrderByIdAsc(mission)).willReturn(Optional.empty());
+        given(reviewRepository.findMissionRating(10L)).willReturn(rating(null, 0L));
+        given(recommendationReasonReader.read(MEMBER_ID, 10L)).willReturn(Optional.empty());
+
+        MissionResDTO.Detail detail = missionQueryService.getDetail(MEMBER_ID, 10L);
+
+        assertThat(detail.weeklyMission()).isFalse();
+        assertThat(detail.recommendationReason()).isNull();
+    }
+
+    @Test
     @DisplayName("숨김·검수 대기·취소 미션은 MISSION404_1을 던진다.")
     void getDetail_notVisible() {
         given(missionRepository.findWithPlaceById(eq(1L))).willReturn(Optional.of(mission(1L, MissionStatus.HIDDEN)));
@@ -392,7 +434,7 @@ class MissionQueryServiceTest {
                     .isInstanceOf(MissionException.class)
                     .extracting("errorCode").isEqualTo(MissionErrorCode.NOT_FOUND);
         }
-        verifyNoInteractions(missionChecklistItemRepository, bucketItemRepository);
+        verifyNoInteractions(missionChecklistItemRepository, bucketItemRepository, recommendationReasonReader);
     }
 
     @Test
