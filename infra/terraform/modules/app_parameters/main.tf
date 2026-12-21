@@ -5,6 +5,7 @@ locals {
     "APPLE_CLIENT_ID",
     "GOOGLE_CLIENT_ID",
     "KAKAO_NATIVE_APP_KEY",
+    "KAKAO_REST_API_KEY",
     "SENTRY_DSN",
     "GEMINI_API_KEY",
     "KMA_API_KEY",

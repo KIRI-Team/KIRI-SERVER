@@ -120,6 +120,13 @@ kma:
   connect-timeout: 2s
   read-timeout: 5s
 
+# 미션 상세 응답을 기다리게 하므로 짧게 둠. 실패하면 지하철 정보 없이 응답
+kakao-local:
+  base-url: https://dapi.kakao.com
+  rest-api-key: ${KAKAO_REST_API_KEY:}
+  connect-timeout: 500ms
+  read-timeout: 500ms
+
 aws:
   s3:
     region: ap-northeast-2

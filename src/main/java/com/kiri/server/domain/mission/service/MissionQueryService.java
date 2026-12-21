@@ -24,9 +24,13 @@ import com.kiri.server.domain.mission.repository.MissionFeedRepository.BaseLocat
 import com.kiri.server.domain.mission.repository.MissionRepository;
 import com.kiri.server.domain.place.entity.Place;
 import com.kiri.server.domain.review.repository.ReviewRepository;
+import com.kiri.server.domain.subway.dto.SubwayExit;
+import com.kiri.server.domain.subway.service.SubwayExitFinder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.kiri.server.domain.pick.entity.KiriPick;
 import com.kiri.server.domain.pick.repository.KiriPickRepository;
@@ -65,6 +69,8 @@ public class MissionQueryService {
     private final ReviewRepository reviewRepository;
     private final NearbyMissionFinder nearbyMissionFinder;
     private final Clock clock;
+    private final SubwayExitFinder subwayExitFinder;
+    private final PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public MissionResDTO.Feed getFeed(Long memberId, MissionReqDTO.FeedCondition condition) {
@@ -107,8 +113,18 @@ public class MissionQueryService {
         return MissionConverter.toFeed(items, hasNext ? pageIds.getLast() : null, hasNext);
     }
 
-    @Transactional(readOnly = true)
+    // DB 조회에만 트랜잭션을 걸고, 지하철 출구는 트랜잭션 밖에서 조회해 커넥션을 잡지 않음
     public MissionResDTO.Detail getDetail(Long memberId, Long missionId) {
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        MissionResDTO.Detail detail = readOnly.execute(status -> loadDetail(memberId, missionId));
+        MissionResDTO.PlaceInfo place = detail.place();
+        SubwayExit exit = subwayExitFinder.findNearest(place.latitude(), place.longitude())
+                .orElse(null);
+        return MissionConverter.withNearestSubway(detail, exit);
+    }
+
+    private MissionResDTO.Detail loadDetail(Long memberId, Long missionId) {
         Mission mission = missionRepository.findWithPlaceById(missionId)
                 .filter(found -> DETAIL_STATUSES.contains(found.getStatus()))
                 .orElseThrow(() -> new MissionException(MissionErrorCode.NOT_FOUND));
