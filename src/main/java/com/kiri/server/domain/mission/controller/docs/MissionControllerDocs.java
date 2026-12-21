@@ -215,6 +215,10 @@ public interface MissionControllerDocs {
                         - question·questionDate: 근거가 된 질문과 그 질문 날짜입니다. "3주 전 답변"처럼 날짜 문구는 questionDate로 만들어 주세요.
                         - answers: 펼친 목록입니다. 탈퇴하지 않은 현재 가족 구성원 전원이며, 대표 답변자 → 답한 구성원 → 답하지 않은 구성원 순입니다. 질문 날짜 이후 가족에 들어온 구성원도 isAnswered false로 포함됩니다.
                         - 대표 답변자가 탈퇴했으면 recommendationReason은 null입니다.
+                    - place.mapUrl은 장소 위치를 여는 네이버 지도 링크입니다. 장소명이 이미 인코딩되어 있으니 그대로 외부 브라우저로 엽니다.
+                    - place.nearestSubway는 장소에서 가장 가까운 지하철 출구입니다. 1km 안에 출구가 없거나 조회에 실패하면 null이고, 이때는 지하철 줄을 숨깁니다.
+                      - stationName은 "광화문역"처럼 "역"까지 포함합니다. lines는 그 출구를 쓰는 호선이고, 알 수 없으면 빈 배열입니다.
+                      - exitNo는 "2", "1-1"처럼 숫자만 내려줍니다. distanceMeters는 장소에서 출구까지 직선거리(m)라 실제 도보 거리보다 짧습니다.
                     """
     )
     @ApiResponses(value = {
@@ -252,7 +256,14 @@ public interface MissionControllerDocs {
                                           "name": "국립현대미술관 서울",
                                           "address": "서울특별시 종로구 삼청로 30",
                                           "latitude": 37.5786,
-                                          "longitude": 126.98
+                                          "longitude": 126.98,
+                                          "mapUrl": "https://map.naver.com/p?lng=126.98&lat=37.5786&title=%EA%B5%AD%EB%A6%BD%ED%98%84%EB%8C%80%EB%AF%B8%EC%88%A0%EA%B4%80%20%EC%84%9C%EC%9A%B8",
+                                          "nearestSubway": {
+                                            "stationName": "안국역",
+                                            "lines": ["3호선"],
+                                            "exitNo": "1",
+                                            "distanceMeters": 812
+                                          }
                                         },
                                         "steps": [
                                           { "title": "상설 전시 관람하기", "description": "마음에 드는 작품 고르기" }
