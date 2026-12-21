@@ -301,6 +301,28 @@ class MissionQueryServiceTest {
     }
 
     @Test
+    @DisplayName("상세 장소에 네이버 지도 링크를 담고, 장소명의 공백·특수문자는 인코딩한다.")
+    void getDetail_mapUrl() {
+        Place place = Place.builder()
+                .id(1L).name("A&B #1+ 숲").placeType(PlaceType.TOURIST_SPOT)
+                .latitude(new BigDecimal("37.5444000")).longitude(new BigDecimal("127.0374000"))
+                .build();
+        Mission mission = Mission.builder()
+                .id(10L).place(place).title("숲 방문하기").description("설명")
+                .category(Category.OUTDOOR).missionType(MissionType.PERMANENT)
+                .build();
+        given(missionRepository.findWithPlaceById(10L)).willReturn(Optional.of(mission));
+        given(missionChecklistItemRepository.findAllByMissionOrderByItemTypeAscDisplayOrderAsc(mission)).willReturn(List.of());
+        given(externalRecordRepository.findFirstByMissionAndSourceUrlIsNotNullOrderByIdAsc(mission)).willReturn(Optional.empty());
+        given(reviewRepository.findMissionRating(10L)).willReturn(rating(null, 0L));
+
+        MissionResDTO.Detail detail = missionQueryService.getDetail(MEMBER_ID, 10L);
+
+        assertThat(detail.place().mapUrl()).isEqualTo(
+                "https://map.naver.com/p?lng=127.0374000&lat=37.5444000&title=A%26B%20%231%2B%20%EC%88%B2");
+    }
+
+    @Test
     @DisplayName("별점을 남긴 전체 사용자 평균을 소수 첫째 자리로 내리고, 별점이 없으면 평균은 null·개수는 0이다.")
     void getDetail_rating() {
         Mission rated = mission(10L, MissionStatus.ACTIVE);
