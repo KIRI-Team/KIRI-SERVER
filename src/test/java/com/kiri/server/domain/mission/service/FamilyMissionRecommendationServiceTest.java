@@ -14,7 +14,9 @@ import com.kiri.server.domain.mission.exception.MissionException;
 import com.kiri.server.domain.mission.repository.FamilyMissionRecommendationRepository;
 import com.kiri.server.domain.mission.repository.MissionRepository;
 import com.kiri.server.domain.notification.service.NotificationService;
+import com.kiri.server.domain.question.entity.FamilyQuestion;
 import com.kiri.server.domain.question.entity.MemberAnswer;
+import com.kiri.server.domain.question.repository.MemberAnswerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,7 +38,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,6 +64,9 @@ class FamilyMissionRecommendationServiceTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private MemberAnswerRepository memberAnswerRepository;
+
     private Family family;
     private Member member;
 
@@ -76,18 +80,14 @@ class FamilyMissionRecommendationServiceTest {
     }
 
     @Test
-    @DisplayName("추천 점수가 가장 높은 미션 하나를 가족 추천 미션으로 저장한다.")
-    void saveRecommendationsSavesHighestScoreRecommendation() {
-        Mission mission2 = createMission(2L);
-
-        MissionResDTO.Recommendation recommendation1 = createRecommendation(1L, "0.5");
-        MissionResDTO.Recommendation recommendation2 = createRecommendation(2L, "0.9");
-        MissionResDTO.Recommendation recommendation3 = createRecommendation(3L, "0.7");
+    @DisplayName("고른 미션을 이번 주 가족 미션으로 저장한다.")
+    void saveWeeklyMissionSavesSelectedMission() {
+        Mission mission = createMission(2L);
 
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
-        when(missionRepository.findById(2L)).thenReturn(Optional.of(mission2));
+        when(missionRepository.findById(2L)).thenReturn(Optional.of(mission));
 
-        familyMissionRecommendationService.saveRecommendations(FAMILY_ID, List.of(recommendation1, recommendation2, recommendation3));
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(2L, "0.9"), null);
 
         ArgumentCaptor<FamilyMissionRecommendation> captor = ArgumentCaptor.forClass(FamilyMissionRecommendation.class);
 
@@ -98,44 +98,96 @@ class FamilyMissionRecommendationServiceTest {
         assertEquals(2L, savedRecommendation.getMission().getId());
         assertEquals(new BigDecimal("0.9"), savedRecommendation.getRecommendationScore());
         assertEquals(1, savedRecommendation.getRecommendationRank());
+        assertNull(savedRecommendation.getBasisAnswer());
 
         assertNotNull(savedRecommendation.getStartedAt());
         assertNotNull(savedRecommendation.getEndedAt());
         assertEquals(savedRecommendation.getStartedAt().plusWeeks(1), savedRecommendation.getEndedAt());
 
-        verify(familyMissionRecommendationRepository, times(1)).save(any(FamilyMissionRecommendation.class));
+        verify(notificationService).createWeeklyMissionNotifications(family, mission, savedRecommendation.getStartedAt().toLocalDate());
+        verifyNoInteractions(memberAnswerRepository);
     }
 
     @Test
-    @DisplayName("추천 목록이 비어 있으면 기존 추천 데이터를 삭제하고 저장하지 않는다.")
-    void saveRecommendationsDeletesExistingRecommendationsWhenListIsEmpty() {
+    @DisplayName("근거 답변이 이 가족의 질문에 단 답변이면 함께 저장한다.")
+    void saveWeeklyMissionRecordsBasisAnswer() {
+        Mission mission = mock(Mission.class);
+        MemberAnswer answer = createAnswer(30L, FAMILY_ID);
+
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(missionRepository.findById(2L)).thenReturn(Optional.of(mission));
+        when(memberAnswerRepository.findById(30L)).thenReturn(Optional.of(answer));
+
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(2L, "0.7"), 30L);
+
+        ArgumentCaptor<FamilyMissionRecommendation> captor = ArgumentCaptor.forClass(FamilyMissionRecommendation.class);
+        verify(familyMissionRecommendationRepository).save(captor.capture());
+
+        assertEquals(answer, captor.getValue().getBasisAnswer());
+    }
+
+    @Test
+    @DisplayName("근거 답변이 다른 가족의 답변이거나 없으면 근거 없이 저장한다.")
+    void saveWeeklyMissionIgnoresForeignOrMissingBasis() {
+        Mission mission = mock(Mission.class);
+        MemberAnswer foreignAnswer = createAnswer(30L, 99L);
+
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(missionRepository.findById(2L)).thenReturn(Optional.of(mission));
+        when(memberAnswerRepository.findById(30L)).thenReturn(Optional.of(foreignAnswer));
+        when(memberAnswerRepository.findById(31L)).thenReturn(Optional.empty());
+
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(2L, "0.7"), 30L);
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(2L, "0.7"), 31L);
+
+        ArgumentCaptor<FamilyMissionRecommendation> captor = ArgumentCaptor.forClass(FamilyMissionRecommendation.class);
+        verify(familyMissionRecommendationRepository, times(2)).save(captor.capture());
+
+        assertThat(captor.getAllValues()).extracting(FamilyMissionRecommendation::getBasisAnswer).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("이번 주 미션이 이미 있으면 저장하지 않는다.")
+    void saveWeeklyMissionSkipsWhenAlreadySaved() {
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+        when(familyMissionRecommendationRepository.existsByFamilyIdAndStartedAt(eq(FAMILY_ID), any(LocalDateTime.class))).thenReturn(true);
+
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(2L, "0.9"), 30L);
+
+        verify(familyMissionRecommendationRepository, never()).save(any(FamilyMissionRecommendation.class));
+        verifyNoInteractions(missionRepository, memberAnswerRepository, notificationService);
+    }
+
+    @Test
+    @DisplayName("고른 미션이 없으면 저장하지 않는다.")
+    void saveWeeklyMissionDoesNothingWhenRecommendationIsNull() {
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
 
-        familyMissionRecommendationService.saveRecommendations(FAMILY_ID, List.of());
+        familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, null, null);
 
-        verify(familyMissionRecommendationRepository, never()).saveAll(anyList());
+        verify(familyMissionRecommendationRepository, never()).save(any(FamilyMissionRecommendation.class));
 
-        verify(missionRepository, never()).findAllById(anyList());
+        verify(missionRepository, never()).findById(anyLong());
     }
 
     @Test
     @DisplayName("존재하지 않는 가족이면 추천 데이터를 저장하지 않고 예외를 발생시킨다.")
-    void saveRecommendationsThrowsExceptionWhenFamilyNotFound() {
+    void saveWeeklyMissionThrowsExceptionWhenFamilyNotFound() {
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.empty());
 
-        assertThrows(FamilyException.class, () -> familyMissionRecommendationService.saveRecommendations(FAMILY_ID, List.of(createRecommendation(1L, "0.9"))));
+        assertThrows(FamilyException.class, () -> familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(1L, "0.9"), null));
 
-        verify(familyMissionRecommendationRepository, never()).saveAll(anyList());
+        verify(familyMissionRecommendationRepository, never()).save(any(FamilyMissionRecommendation.class));
     }
 
     @Test
     @DisplayName("추천 대상 미션이 존재하지 않으면 예외를 발생시킨다.")
-    void saveRecommendationsThrowsExceptionWhenMissionNotFound() {
+    void saveWeeklyMissionThrowsExceptionWhenMissionNotFound() {
         when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
 
         when(missionRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThrows(MissionException.class, () -> familyMissionRecommendationService.saveRecommendations(FAMILY_ID, List.of(createRecommendation(1L, "0.9"))));
+        assertThrows(MissionException.class, () -> familyMissionRecommendationService.saveWeeklyMission(FAMILY_ID, createRecommendation(1L, "0.9"), null));
 
         verify(familyMissionRecommendationRepository, never()).save(any(FamilyMissionRecommendation.class));
     }
@@ -413,6 +465,13 @@ class FamilyMissionRecommendationServiceTest {
         Mission mission = mock(Mission.class);
         when(mission.getId()).thenReturn(missionId);
         return mission;
+    }
+
+    private MemberAnswer createAnswer(Long answerId, Long questionFamilyId) {
+        Family questionFamily = mock(Family.class);
+        when(questionFamily.getId()).thenReturn(questionFamilyId);
+        FamilyQuestion familyQuestion = FamilyQuestion.builder().family(questionFamily).build();
+        return MemberAnswer.builder().id(answerId).familyQuestion(familyQuestion).content("한강 보면서 천천히 걷기").build();
     }
 
     private MissionResDTO.Recommendation createRecommendation(Long missionId, String score) {

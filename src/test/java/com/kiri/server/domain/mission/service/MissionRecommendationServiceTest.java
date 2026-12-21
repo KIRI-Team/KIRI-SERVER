@@ -128,6 +128,24 @@ class MissionRecommendationServiceTest {
         verify(missionScoreCalculator, never()).calculate(any(BigDecimal.class), any(BigDecimal.class));
     }
 
+    @Test
+    @DisplayName("주간 미션 후보는 추천 점수 순으로 최대 limit개를 반환한다.")
+    void rankByFamilyIdReturnsMissionsInScoreOrder() {
+        when(familyRepository.findById(FAMILY_ID)).thenReturn(Optional.of(family));
+
+        Mission mission1 = createMission(10L, "미션 10", new BigDecimal("37.0"));
+        Mission mission2 = createMission(20L, "미션 20", new BigDecimal("38.0"));
+        Mission mission3 = createMission(5L, "미션 5", new BigDecimal("37.0"));
+
+        prepareRecommendationData(List.of(mission1, mission2, mission3));
+
+        List<MissionResDTO.Recommendation> result = missionRecommendationService.rankByFamilyId(FAMILY_ID, 2);
+
+        assertEquals(2, result.size());
+        assertEquals(20L, result.get(0).missionId());
+        assertEquals(5L, result.get(1).missionId());
+    }
+
     private void prepareRecommendationData(List<Mission> missions) {
         when(memberRepository.findAllByFamilyAndDeletedAtIsNull(family)).thenReturn(List.of(member));
 
