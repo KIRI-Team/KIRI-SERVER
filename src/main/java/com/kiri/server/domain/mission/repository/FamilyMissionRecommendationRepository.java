@@ -39,4 +39,14 @@ public interface FamilyMissionRecommendationRepository extends JpaRepository<Fam
       AND fmr.endedAt > :now
     """)
     List<Long> findCurrentFamilyIdsByMissionId(@Param("missionId") Long missionId, @Param("now") LocalDateTime now);
+
+    // since 이후 시작한 주간 미션의 추천 근거 질문 (같은 질문을 연달아 근거로 쓰지 않으려고 조회)
+    @Query("""
+            SELECT ba.familyQuestion.id
+            FROM FamilyMissionRecommendation fmr
+            JOIN fmr.basisAnswer ba
+            WHERE fmr.family.id = :familyId
+              AND fmr.startedAt >= :since
+            """)
+    List<Long> findBasisFamilyQuestionIdsStartedSince(@Param("familyId") Long familyId, @Param("since") LocalDateTime since);
 }

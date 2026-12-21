@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kiri.server.domain.mission.converter.MissionDescriptionSummarizer;
+import com.kiri.server.domain.mission.dto.AnswerMatchDTO;
 import com.kiri.server.domain.question.dto.PreferenceClassification;
 import com.kiri.server.domain.question.enums.TasteType;
 import com.kiri.server.global.ai.AiClient;
@@ -40,6 +41,54 @@ public class AiService {
         String response = aiClient.generate(prompt);
 
         return parseSummary(response);
+    }
+
+    // 이어지는 미션과 답변이 없으면 null
+    public AnswerMatchDTO.Match matchAnswerToMission(List<AnswerMatchDTO.MissionCandidate> missions, List<AnswerMatchDTO.AnswerCandidate> answers) {
+
+        String prompt = PromptFactory.answerMissionMatch(missions, answers);
+
+        String response = aiClient.generate(prompt);
+
+        return parseMatch(response);
+    }
+
+    // {"missionId": 12, "answerId": 345} 형식. 둘 중 하나라도 null이면 이어지는 쌍이 없다는 뜻
+    private AnswerMatchDTO.Match parseMatch(String response) {
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(cleanJson(response == null ? "" : response));
+        } catch (JsonProcessingException e) {
+            log.warn("AI 답변-미션 판단 JSON 파싱 실패. response={}", response, e);
+            throw new AiException(AiErrorCode.AI_RESPONSE_INVALID);
+        }
+
+        if (root == null || !root.isObject()) {
+            log.warn("AI 답변-미션 판단 응답이 JSON 객체가 아님. response={}", response);
+            throw new AiException(AiErrorCode.AI_RESPONSE_INVALID);
+        }
+
+        Long missionId = readId(root.path("missionId"));
+        Long answerId = readId(root.path("answerId"));
+
+        if (missionId == null || answerId == null) {
+            return null;
+        }
+        return new AnswerMatchDTO.Match(missionId, answerId);
+    }
+
+    // 숫자로 오지 않고 "12"처럼 문자열로 와도 받는다
+    private Long readId(JsonNode node) {
+        if (node.isIntegralNumber()) {
+            return node.asLong();
+        }
+        if (node.isTextual()) {
+            String text = node.asText().strip();
+            if (text.matches("\\d{1,18}")) {
+                return Long.parseLong(text);
+            }
+        }
+        return null;
     }
 
     // AiClient가 JSON 모드로 요청하므로 요약도 {"summary": "..."} 형식으로 받는다

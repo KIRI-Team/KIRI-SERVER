@@ -1,12 +1,109 @@
 package com.kiri.server.global.ai.factory;
 
+import com.kiri.server.domain.mission.dto.AnswerMatchDTO;
+import com.kiri.server.domain.mission.enums.Category;
 import com.kiri.server.domain.question.enums.TasteType;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 public final class PromptFactory {
 
     private static final int MISSION_SUMMARY_SOURCE_LIMIT = 2000;
 
+    // 답변-미션 판단 프롬프트에 넣는 글자 수 (넘으면 줄임)
+    private static final int MATCH_QUESTION_LIMIT = 100;
+    private static final int MATCH_ANSWER_LIMIT = 150;
+    private static final int MATCH_TITLE_LIMIT = 100;
+    private static final int MATCH_SUMMARY_LIMIT = 100;
+
     private PromptFactory() {}
+
+    public static String answerMissionMatch(List<AnswerMatchDTO.MissionCandidate> missions, List<AnswerMatchDTO.AnswerCandidate> answers) {
+        return """
+                가족 나들이 앱에서 이번 주 가족 미션을 고르려고 합니다.
+                가족 구성원이 '오늘의 질문'에 남긴 답변과 이번 주 후보 미션을 보고,
+                답변 내용과 직접 이어지는 미션 하나와 그 답변 하나를 골라주세요.
+
+                고른 결과는 앱에 "엄마가 '답변 내용'이라고 답해서 추천했어요"처럼 보여줍니다.
+                가족이 이 문장을 보고 왜 이 미션인지 바로 납득할 수 있어야 합니다.
+
+                [가족 답변]
+                %s
+
+                [후보 미션] (추천 점수가 높은 순)
+                %s
+
+                [판단 규칙]
+                - 답변에 드러난 하고 싶은 것, 가고 싶은 곳, 좋아하는 것을 그 미션에서 실제로 하게 되는 경우만 골라주세요.
+                - 카테고리가 같거나 '야외', '가족', '재미있는'처럼 막연한 공통점만 있으면 고르지 마세요.
+                - 싫다, 힘들었다처럼 부정적으로 말한 내용과 이어지는 미션은 고르지 마세요.
+                - 이어지는 쌍이 여러 개면 가장 분명하게 이어지는 쌍을 고르고, 비슷하면 후보 미션 목록에서 앞에 있는 미션을 골라주세요.
+                - 분명하게 이어지는 쌍이 없으면 missionId와 answerId를 모두 null로 주세요.
+                - 반드시 위 목록에 있는 미션 ID와 답변 ID만 사용해주세요.
+
+                [응답 형식]
+                반드시 아래 JSON 형식으로만 응답해주세요.
+                JSON 외의 설명이나 Markdown은 포함하지 마세요.
+                - 이어지는 쌍을 골랐으면: {"missionId": 고른 미션 ID 숫자, "answerId": 고른 답변 ID 숫자}
+                - 이어지는 쌍이 없으면: {"missionId": null, "answerId": null}
+                """.formatted(answerLines(answers), missionLines(missions));
+    }
+
+    // 같은 질문의 답변은 질문 아래에 모아서 질문을 한 번만 쓴다
+    private static String answerLines(List<AnswerMatchDTO.AnswerCandidate> answers) {
+        Map<Long, List<AnswerMatchDTO.AnswerCandidate>> byQuestion = new LinkedHashMap<>();
+        for (AnswerMatchDTO.AnswerCandidate answer : answers) {
+            byQuestion.computeIfAbsent(answer.familyQuestionId(), key -> new ArrayList<>()).add(answer);
+        }
+
+        List<String> blocks = new ArrayList<>();
+        for (List<AnswerMatchDTO.AnswerCandidate> group : byQuestion.values()) {
+            StringBuilder block = new StringBuilder("질문: ").append(oneLine(group.getFirst().question(), MATCH_QUESTION_LIMIT));
+            for (AnswerMatchDTO.AnswerCandidate answer : group) {
+                block.append("\n- 답변 ID ").append(answer.answerId()).append(": ")
+                        .append(oneLine(answer.answer(), MATCH_ANSWER_LIMIT));
+            }
+            blocks.add(block.toString());
+        }
+        return String.join("\n\n", blocks);
+    }
+
+    private static String missionLines(List<AnswerMatchDTO.MissionCandidate> missions) {
+        List<String> lines = new ArrayList<>();
+        for (AnswerMatchDTO.MissionCandidate mission : missions) {
+            lines.add("- 미션 ID " + mission.missionId()
+                    + " | " + categoryLabel(mission.category())
+                    + " | " + oneLine(mission.title(), MATCH_TITLE_LIMIT)
+                    + " | " + oneLine(mission.summary(), MATCH_SUMMARY_LIMIT));
+        }
+        return String.join("\n", lines);
+    }
+
+    private static String categoryLabel(Category category) {
+        if (category == null) {
+            return "기타";
+        }
+        return switch (category) {
+            case EXHIBITION -> "전시";
+            case POPUP -> "팝업";
+            case PERFORMANCE -> "공연";
+            case FOOD_CAFE -> "맛집·카페";
+            case OUTDOOR -> "야외";
+            case EXPERIENCE -> "체험";
+        };
+    }
+
+    // 줄바꿈이 목록 형식을 깨지 않게 한 줄로 만들고, 길면 앞부분만 쓴다
+    private static String oneLine(String text, int limit) {
+        String line = text == null ? "" : text.replaceAll("\\s+", " ").strip();
+        if (line.codePointCount(0, line.length()) <= limit) {
+            return line;
+        }
+        return line.substring(0, line.offsetByCodePoints(0, limit)).strip() + "…";
+    }
 
     public static String missionSummary(String title, String description) {
         String source = description.length() > MISSION_SUMMARY_SOURCE_LIMIT

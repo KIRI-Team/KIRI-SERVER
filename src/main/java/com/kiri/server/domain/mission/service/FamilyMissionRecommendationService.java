@@ -10,6 +10,7 @@ import com.kiri.server.domain.member.exception.code.MemberErrorCode;
 import com.kiri.server.domain.member.repository.MemberRepository;
 import com.kiri.server.domain.mission.converter.FamilyMissionRecommendationConverter;
 import com.kiri.server.domain.mission.converter.MissionConverter;
+import com.kiri.server.domain.mission.converter.RecommendationReasonConverter;
 import com.kiri.server.domain.mission.dto.MissionResDTO;
 import com.kiri.server.domain.mission.entity.FamilyMissionRecommendation;
 import com.kiri.server.domain.mission.entity.Mission;
@@ -19,6 +20,7 @@ import com.kiri.server.domain.mission.exception.code.MissionErrorCode;
 import com.kiri.server.domain.mission.repository.FamilyMissionRecommendationRepository;
 import com.kiri.server.domain.mission.repository.MissionRepository;
 import com.kiri.server.domain.notification.service.NotificationService;
+import com.kiri.server.domain.question.repository.MemberAnswerRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +30,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -43,12 +44,17 @@ public class FamilyMissionRecommendationService {
     private final MemberRepository memberRepository;
     private final NotificationService notificationService;
     private final MissionRecommendationService missionRecommendationService;
+    private final MemberAnswerRepository memberAnswerRepository;
 
+    /**
+     * 고른 미션을 이번 주 가족 미션으로 저장한다. 이미 이번 주 미션이 있으면 저장하지 않는다.
+     * 추천 근거 답변은 이 가족의 질문에 단 답변일 때만 함께 남긴다.
+     */
     @Transactional
-    public void saveRecommendations(Long familyId, List<MissionResDTO.Recommendation> recommendations) {
+    public void saveWeeklyMission(Long familyId, MissionResDTO.Recommendation recommendation, Long basisAnswerId) {
         Family family = familyRepository.findById(familyId).orElseThrow(() -> new FamilyException(FamilyErrorCode.NOT_FOUND));
 
-        if (recommendations == null || recommendations.isEmpty()) {
+        if (recommendation == null) {
             return;
         }
 
@@ -59,11 +65,15 @@ public class FamilyMissionRecommendationService {
             return;
         }
 
-        MissionResDTO.Recommendation recommendation = recommendations.stream().min(Comparator.comparing(MissionResDTO.Recommendation::score, Comparator.reverseOrder()).thenComparing(MissionResDTO.Recommendation::missionId)).orElseThrow();
-
         Mission mission = missionRepository.findById(recommendation.missionId()).orElseThrow(() -> new MissionException(MissionErrorCode.NOT_FOUND));
 
         FamilyMissionRecommendation entity = FamilyMissionRecommendationConverter.toFamilyMissionRecommendation(family, mission, recommendation.score(), 1, startedAt, endedAt);
+
+        if (basisAnswerId != null) {
+            memberAnswerRepository.findById(basisAnswerId)
+                    .filter(answer -> familyId.equals(answer.getFamilyQuestion().getFamily().getId()))
+                    .ifPresent(entity::recordBasis);
+        }
 
         familyMissionRecommendationRepository.save(entity);
 
@@ -86,7 +96,7 @@ public class FamilyMissionRecommendationService {
     private MissionResDTO.Recommendation getRecommendationsByFamilyId(Long familyId) {
         LocalDateTime now = LocalDateTime.now(SEOUL_ZONE);
 
-        return familyMissionRecommendationRepository.findFirstByFamilyIdAndStartedAtLessThanEqualAndEndedAtGreaterThanOrderByStartedAtDesc(familyId, now, now).map(recommendation -> MissionConverter.toRecommendation(recommendation.getMission(), recommendation.getRecommendationScore())).orElse(null);
+        return familyMissionRecommendationRepository.findFirstByFamilyIdAndStartedAtLessThanEqualAndEndedAtGreaterThanOrderByStartedAtDesc(familyId, now, now).map(recommendation -> MissionConverter.toRecommendation(recommendation.getMission(), recommendation.getRecommendationScore(), RecommendationReasonConverter.toSentence(RecommendationReasonConverter.usableBasis(recommendation)))).orElse(null);
     }
 
     @Transactional

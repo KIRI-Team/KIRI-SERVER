@@ -54,7 +54,7 @@ public class MissionRecommendationService {
 
         List<Member> familyMembers = memberRepository.findAllByFamilyAndDeletedAtIsNull(family);
 
-        return calculateRecommendations(family, familyMembers, null);
+        return calculateRecommendations(family, familyMembers, null, 1);
     }
 
     @Transactional(readOnly = true)
@@ -70,10 +70,21 @@ public class MissionRecommendationService {
 
         List<Member> familyMembers = memberRepository.findAllByFamilyAndDeletedAtIsNull(family);
 
-        return calculateRecommendations(family, familyMembers, excludedMissionId);
+        return calculateRecommendations(family, familyMembers, excludedMissionId, 1);
     }
 
-    private List<MissionResDTO.Recommendation> calculateRecommendations(Family family, List<Member> familyMembers, Long excludedMissionId) {
+    // 주간 미션 후보를 추천 점수 순으로 최대 limit개 돌려준다
+    @Transactional(readOnly = true)
+    public List<MissionResDTO.Recommendation> rankByFamilyId(Long familyId, int limit) {
+
+        Family family = familyRepository.findById(familyId).orElseThrow(() -> new FamilyException(FamilyErrorCode.NOT_FOUND));
+
+        List<Member> familyMembers = memberRepository.findAllByFamilyAndDeletedAtIsNull(family);
+
+        return calculateRecommendations(family, familyMembers, null, limit);
+    }
+
+    private List<MissionResDTO.Recommendation> calculateRecommendations(Family family, List<Member> familyMembers, Long excludedMissionId, int limit) {
         LocalDate today = LocalDate.now();
         LocalDateTime now = LocalDateTime.now();
 
@@ -110,6 +121,6 @@ public class MissionRecommendationService {
 
         recommendations.sort(Comparator.comparing(MissionResDTO.Recommendation::score, Comparator.reverseOrder()).thenComparing(MissionResDTO.Recommendation::missionId));
 
-        return recommendations.stream().limit(1).toList();
+        return recommendations.stream().limit(limit).toList();
     }
 }

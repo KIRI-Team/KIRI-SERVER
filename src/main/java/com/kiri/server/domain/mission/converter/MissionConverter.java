@@ -106,6 +106,13 @@ public class MissionConverter {
 
     public static MissionResDTO.Detail toDetail(Mission mission, List<MissionChecklistItem> items, String sourceUrl,
                                                 BucketSaveState bucketState, Double averageRating, int reviewCount) {
+        return toDetail(mission, items, sourceUrl, bucketState, averageRating, reviewCount, false, null);
+    }
+
+    public static MissionResDTO.Detail toDetail(Mission mission, List<MissionChecklistItem> items, String sourceUrl,
+                                                BucketSaveState bucketState, Double averageRating, int reviewCount,
+                                                boolean weeklyMission,
+                                                MissionResDTO.RecommendationReason recommendationReason) {
         Place place = mission.getPlace();
         boolean usePlaceHours = mission.getOpeningTime() == null && mission.getClosingTime() == null;
         LocalTime openingTime = usePlaceHours ? place.getOpeningTime() : mission.getOpeningTime();
@@ -136,17 +143,23 @@ public class MissionConverter {
                 .bucketState(bucketState)
                 .averageRating(averageRating)
                 .reviewCount(reviewCount)
+                .weeklyMission(weeklyMission)
+                .recommendationReason(recommendationReason)
                 .build();
     }
 
     public static MissionResDTO.Recommendation toRecommendation(Mission mission, BigDecimal score) {
+        return toRecommendation(mission, score, null);
+    }
+
+    public static MissionResDTO.Recommendation toRecommendation(Mission mission, BigDecimal score, String answerReason) {
         return MissionResDTO.Recommendation.builder()
                 .missionId(mission.getId())
                 .title(mission.getTitle())
                 .description(mission.getDescription())
                 .category(mission.getCategory())
                 .imageUrl(mission.getImageUrl())
-                .recommendationReason(mission.getRecommendationReason())
+                .recommendationReason(answerReason != null ? answerReason : mission.getRecommendationReason())
                 .score(score)
                 .build();
     }

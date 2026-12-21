@@ -209,6 +209,12 @@ public interface MissionControllerDocs {
                     - bucketState는 로그인한 회원 본인의 버킷 저장 상태입니다. NONE(저장 이력 없음, "버킷에 저장"), SAVED(SAVED·SCHEDULED 버킷 있음, "저장됨"), COMPLETED_ONLY(완료된 버킷만 있음, "다시 버킷에 저장")입니다.
                     - bucketSaved는 bucketState가 SAVED일 때만 true입니다. 가족이 없는 회원은 항상 NONE·false입니다.
                     - averageRating은 이 활동에 별점을 남긴 전체 사용자의 평균(소수 첫째 자리)이고, reviewCount는 그 별점 수입니다. 별점이 없으면 averageRating은 null, reviewCount는 0입니다.
+                    - weeklyMission은 이 미션이 내 가족의 이번 주 미션일 때 true입니다. 가족이 없는 회원은 항상 false입니다.
+                    - recommendationReason은 이번 주 미션을 추천한 근거가 된 가족 답변입니다. weeklyMission이 false이거나 근거 답변이 없으면 null이고, 이때 사유 박스 표시 여부는 화면에서 정합니다.
+                        - headline: 접힌 박스에 보여줄 대표 답변입니다. ("마마가 '…'라고 답해서 추천했어요") answer는 원문 그대로 내려가므로 길면 화면에서 줄여 주세요.
+                        - question·questionDate: 근거가 된 질문과 그 질문 날짜입니다. "3주 전 답변"처럼 날짜 문구는 questionDate로 만들어 주세요.
+                        - answers: 펼친 목록입니다. 탈퇴하지 않은 현재 가족 구성원 전원이며, 대표 답변자 → 답한 구성원 → 답하지 않은 구성원 순입니다. 질문 날짜 이후 가족에 들어온 구성원도 isAnswered false로 포함됩니다.
+                        - 대표 답변자가 탈퇴했으면 recommendationReason은 null입니다.
                     - place.mapUrl은 장소 위치를 여는 네이버 지도 링크입니다. 장소명이 이미 인코딩되어 있으니 그대로 외부 브라우저로 엽니다.
                     - place.nearestSubway는 장소에서 가장 가까운 지하철 출구입니다. 1km 안에 출구가 없거나 조회에 실패하면 null이고, 이때는 지하철 줄을 숨깁니다.
                       - stationName은 "광화문역"처럼 "역"까지 포함합니다. lines는 그 출구를 쓰는 호선이고, 알 수 없으면 빈 배열입니다.
@@ -265,7 +271,50 @@ public interface MissionControllerDocs {
                                         "bucketSaved": false,
                                         "bucketState": "NONE",
                                         "averageRating": 4.5,
-                                        "reviewCount": 12
+                                        "reviewCount": 12,
+                                        "weeklyMission": true,
+                                        "recommendationReason": {
+                                          "headline": {
+                                            "memberId": 3,
+                                            "nickname": "마마",
+                                            "familyRole": "MOTHER",
+                                            "characterImageUrl": "https://cdn.kiri.app/characters/mother.png",
+                                            "isMe": false,
+                                            "isAnswered": true,
+                                            "answer": "미술관에서 그림 구경하기"
+                                          },
+                                          "question": "이번 주 가족과 함께 한 시간의 여유가 생기면 무엇을 하고 싶나요?",
+                                          "questionDate": "2026-12-17",
+                                          "answers": [
+                                            {
+                                              "memberId": 3,
+                                              "nickname": "마마",
+                                              "familyRole": "MOTHER",
+                                              "characterImageUrl": "https://cdn.kiri.app/characters/mother.png",
+                                              "isMe": false,
+                                              "isAnswered": true,
+                                              "answer": "미술관에서 그림 구경하기"
+                                            },
+                                            {
+                                              "memberId": 5,
+                                              "nickname": "딸",
+                                              "familyRole": "DAUGHTER",
+                                              "characterImageUrl": "https://cdn.kiri.app/characters/daughter.png",
+                                              "isMe": true,
+                                              "isAnswered": true,
+                                              "answer": "전시 보고 카페 가기"
+                                            },
+                                            {
+                                              "memberId": 4,
+                                              "nickname": "빠빠",
+                                              "familyRole": "FATHER",
+                                              "characterImageUrl": "https://cdn.kiri.app/characters/father.png",
+                                              "isMe": false,
+                                              "isAnswered": false,
+                                              "answer": null
+                                            }
+                                          ]
+                                        }
                                       }
                                     }
                                     """)
@@ -655,6 +704,16 @@ public interface MissionControllerDocs {
                     3. 조회한 회원이 속한 가족 정보를 확인합니다. 가족공간에 속하지 않았으면 404(FAMILY404_1)입니다.
                     4. 해당 가족의 이번 주(현재 기간) 추천 미션 1개를 조회하고, 연결된 Mission 정보를 응답으로 변환합니다.
                     5. 이번 주 추천 미션이 아직 없으면 result는 null입니다.
+
+                    ## 추천 근거
+                    - 매주 월요일 0시 5분에 이번 주 미션을 고를 때, 추천 점수 상위 20개 미션과 최근 90일 '오늘의 질문' 답변(어제 질문까지)을 견줘 봅니다.
+                    - 답변 내용과 이어지는 미션이 있으면 상위 20개 안에서는 점수와 관계없이 그 미션을 먼저 고르고, 그 답변을 추천 근거로 남깁니다. 최근 4주 안에 근거로 쓴 질문의 답변은 다시 쓰지 않습니다.
+                    - 이어지는 미션이 없으면 추천 점수 1위 미션을 근거 없이 고릅니다.
+                    - 주중에 미션이 취소·종료되어 다른 미션으로 바뀌면 근거 없이 바뀝니다.
+
+                    ## 값 규칙
+                    - recommendationReason은 추천 근거가 된 가족 답변이 있으면 마마가 "한강 보면서 천천히 걷기"라고 답해서 추천했어요 처럼 만듭니다. 답변은 20자가 넘으면 줄이고 '…'를 붙입니다.
+                    - 근거 답변이 없거나 답변한 구성원이 탈퇴했으면 미션에 저장된 추천 문구를 내려주고, 그것도 없으면 null입니다.
                     """
     )
     @ApiResponses(value = {
@@ -677,7 +736,7 @@ public interface MissionControllerDocs {
                                                         "description": "가족과 함께 가까운 공원을 산책해 보세요.",
                                                         "category": "OUTDOOR",
                                                         "imageUrl": "https://example.com/mission1.png",
-                                                        "recommendationReason": "가족 구성원들의 야외 활동 선호도가 높아요.",
+                                                        "recommendationReason": "마마가 \\"한강 보면서 천천히 걷기\\"라고 답해서 추천했어요",
                                                         "score": 0.9234567890
                                                       }
                                                     }

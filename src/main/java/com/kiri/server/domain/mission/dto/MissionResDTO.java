@@ -2,6 +2,7 @@ package com.kiri.server.domain.mission.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.kiri.server.domain.bucket.enums.BucketSaveState;
+import com.kiri.server.domain.member.enums.FamilyRole;
 import com.kiri.server.domain.mission.enums.Category;
 import com.kiri.server.domain.mission.enums.IndoorOutdoor;
 import com.kiri.server.domain.mission.enums.MissionStatus;
@@ -90,7 +91,30 @@ public class MissionResDTO {
             Boolean bucketSaved,
             BucketSaveState bucketState,
             Double averageRating,
-            Integer reviewCount
+            Integer reviewCount,
+            Boolean weeklyMission,
+            RecommendationReason recommendationReason
+    ) {
+    }
+
+    @Builder
+    public record RecommendationReason(
+            ReasonAnswer headline,
+            String question,
+            LocalDate questionDate,
+            List<ReasonAnswer> answers
+    ) {
+    }
+
+    @Builder
+    public record ReasonAnswer(
+            Long memberId,
+            String nickname,
+            FamilyRole familyRole,
+            String characterImageUrl,
+            Boolean isMe,
+            Boolean isAnswered,
+            String answer
     ) {
     }
 
