@@ -47,7 +47,8 @@ public final class PromptFactory {
                 [응답 형식]
                 반드시 아래 JSON 형식으로만 응답해주세요.
                 JSON 외의 설명이나 Markdown은 포함하지 마세요.
-                {"missionId": 12, "answerId": 345}
+                - 이어지는 쌍을 골랐으면: {"missionId": 고른 미션 ID 숫자, "answerId": 고른 답변 ID 숫자}
+                - 이어지는 쌍이 없으면: {"missionId": null, "answerId": null}
                 """.formatted(answerLines(answers), missionLines(missions));
     }
 
