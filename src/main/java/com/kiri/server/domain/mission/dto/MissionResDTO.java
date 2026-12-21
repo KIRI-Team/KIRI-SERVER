@@ -101,6 +101,7 @@ public class MissionResDTO {
             String address,
             Double latitude,
             Double longitude,
+            String mapUrl,
             NearestSubway nearestSubway
     ) {
     }

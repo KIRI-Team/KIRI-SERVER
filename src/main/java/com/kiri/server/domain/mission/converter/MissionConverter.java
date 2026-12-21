@@ -9,8 +9,10 @@ import com.kiri.server.domain.mission.enums.MissionStatus;
 import com.kiri.server.domain.mission.generator.dto.MissionDraft;
 import com.kiri.server.domain.place.entity.Place;
 import com.kiri.server.domain.subway.dto.SubwayExit;
+import org.springframework.web.util.UriUtils;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalTime;
 import java.util.Comparator;
 import java.util.List;
@@ -201,7 +203,16 @@ public class MissionConverter {
                 .address(place.getAddress())
                 .latitude(place.getLatitude().doubleValue())
                 .longitude(place.getLongitude().doubleValue())
+                .mapUrl(toMapUrl(place))
                 .build();
+    }
+
+    // 네이버 지도 웹 링크. 모바일에서는 네이버가 앱 또는 모바일 웹으로 연결한다.
+    // 공식 문서에 없는 형식이라, 바뀌면 카카오맵 링크(https://map.kakao.com/link/map/{이름},{위도},{경도})로 교체한다.
+    private static String toMapUrl(Place place) {
+        return "https://map.naver.com/p?lng=" + place.getLongitude().toPlainString()
+                + "&lat=" + place.getLatitude().toPlainString()
+                + "&title=" + UriUtils.encode(place.getName(), StandardCharsets.UTF_8);
     }
 
     private static List<MissionResDTO.ChecklistItem> toChecklist(List<MissionChecklistItem> items, ItemType itemType) {
