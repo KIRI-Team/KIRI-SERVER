@@ -44,17 +44,9 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
     private static final String GLOBAL_ERROR_KEY = "global";
     private static final String INVALID_FORMAT_MESSAGE = "올바르지 않은 형식입니다.";
     private static final String INVALID_BODY_MESSAGE = "요청 Body 형식이 잘못되었습니다.";
-    private static final String TYPE_MISMATCH_CODE = "typeMismatch";
 
-    // 같은 필드에 에러가 여러 개일 때 남길 메시지 우선순위 (낮을수록 우선)
+    // 같은 필드에 에러가 여러 개일 때 이 제약의 메시지를 먼저 남긴다
     private static final Set<String> REQUIRED_CONSTRAINTS = Set.of("NotNull", "NotBlank", "NotEmpty");
-    private static final Set<String> RANGE_CONSTRAINTS = Set.of(
-            "Size", "Min", "Max", "DecimalMin", "DecimalMax", "Digits",
-            "Positive", "PositiveOrZero", "Negative", "NegativeOrZero");
-    private static final int REQUIRED_PRIORITY = 0;
-    private static final int BINDING_FAILURE_PRIORITY = 1;
-    private static final int RANGE_PRIORITY = 2;
-    private static final int OTHER_PRIORITY = 3;
 
     // 프로젝트에서 발생한 에러
     @ExceptionHandler(ProjectException.class)
@@ -271,29 +263,15 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         return (codes == null || codes.length == 0) ? null : codes[codes.length - 1];
     }
 
-    private static int priority(@Nullable String code) {
-        if (code != null && REQUIRED_CONSTRAINTS.contains(code)) {
-            return REQUIRED_PRIORITY;
-        }
-        if (TYPE_MISMATCH_CODE.equals(code)) {
-            return BINDING_FAILURE_PRIORITY;
-        }
-        if (code != null && RANGE_CONSTRAINTS.contains(code)) {
-            return RANGE_PRIORITY;
-        }
-        return OTHER_PRIORITY;
-    }
-
     // 키(필드)마다 메시지 하나만 결정적으로 고른다
-    // 우선순위 → 코드 이름 → 메시지 순으로 비교해 입력 순서(검증기 Set 순회 순서)와 무관하게 같은 결과를 낸다
+    // 필수 제약 → 메시지 순으로 비교해 입력 순서(검증기 Set 순회 순서)와 무관하게 같은 결과를 낸다
     private static final class FieldErrorCollector {
 
-        private record Candidate(int priority, @Nullable String code, @Nullable String message) {
+        private record Candidate(boolean required, @Nullable String message) {
         }
 
         private static final Comparator<Candidate> ORDER = Comparator
-                .comparingInt(Candidate::priority)
-                .thenComparing(Candidate::code, Comparator.nullsLast(Comparator.naturalOrder()))
+                .comparing((Candidate candidate) -> !candidate.required())
                 .thenComparing(Candidate::message, Comparator.nullsLast(Comparator.naturalOrder()));
 
         private final Map<String, Candidate> selected = new LinkedHashMap<>();
@@ -301,7 +279,7 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         void add(FieldError error) {
             // 타입 변환 실패 등 바인딩 실패는 Spring 기본 메시지에 Java 타입명이 들어가므로 고정 문구로 바꾼다
             if (error.isBindingFailure()) {
-                put(error.getField(), new Candidate(BINDING_FAILURE_PRIORITY, error.getCode(), INVALID_FORMAT_MESSAGE));
+                put(error.getField(), new Candidate(false, INVALID_FORMAT_MESSAGE));
                 return;
             }
             add(error.getField(), error.getCode(), error.getDefaultMessage());
@@ -312,10 +290,8 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         }
 
         void add(String key, @Nullable String code, @Nullable String message) {
-            if (TYPE_MISMATCH_CODE.equals(code)) {
-                message = INVALID_FORMAT_MESSAGE;
-            }
-            put(key, new Candidate(priority(code), code, message));
+            boolean required = code != null && REQUIRED_CONSTRAINTS.contains(code);
+            put(key, new Candidate(required, message));
         }
 
         private void put(String key, Candidate candidate) {

@@ -212,8 +212,8 @@ class GeneralExceptionAdviceTest {
     }
 
     @Test
-    @DisplayName("필수 제약이 없으면 길이 제약 메시지가 패턴 제약 메시지보다 우선한다.")
-    void multipleViolations_rangeBeforePattern() throws Exception {
+    @DisplayName("필수 제약 위반이 없으면 메시지 순으로 항상 같은 메시지 하나만 담는다.")
+    void multipleViolations_withoutRequired() throws Exception {
         for (int i = 0; i < 10; i++) {
             mockMvc.perform(post("/test/nickname")
                             .contentType(MediaType.APPLICATION_JSON)
