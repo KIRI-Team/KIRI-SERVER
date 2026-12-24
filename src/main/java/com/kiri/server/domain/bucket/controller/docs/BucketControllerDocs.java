@@ -312,16 +312,28 @@ public interface BucketControllerDocs {
                     description = "파라미터 형식 오류 - size 범위 밖, memberId·cursor가 숫자가 아님(COMMON400_1)",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(value = """
-                                    {
-                                      "isSuccess": false,
-                                      "code": "COMMON400_1",
-                                      "message": "잘못된 요청입니다.",
-                                      "result": {
-                                        "size": "size는 1 이상 50 이하여야 합니다."
-                                      }
-                                    }
-                                    """)
+                            examples = {
+                                    @ExampleObject(name = "size 범위 밖", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "COMMON400_1",
+                                              "message": "잘못된 요청입니다.",
+                                              "result": {
+                                                "size": "size는 1 이상 50 이하여야 합니다."
+                                              }
+                                            }
+                                            """),
+                                    @ExampleObject(name = "숫자가 아닌 값", description = "memberId·cursor·size에 숫자가 아닌 값을 넣은 경우 (예: ?cursor=abc)", value = """
+                                            {
+                                              "isSuccess": false,
+                                              "code": "COMMON400_1",
+                                              "message": "잘못된 요청입니다.",
+                                              "result": {
+                                                "cursor": "올바르지 않은 형식입니다."
+                                              }
+                                            }
+                                            """)
+                            }
                     )
             ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(

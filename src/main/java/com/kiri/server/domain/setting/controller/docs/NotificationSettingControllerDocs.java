@@ -129,7 +129,9 @@ public interface NotificationSettingControllerDocs {
                                         "isSuccess": false,
                                         "code": "COMMON400_1",
                                         "message": "잘못된 요청입니다.",
-                                        "result": "요청 Body 형식이 잘못되었습니다."
+                                        "result": {
+                                            "global": "요청 Body 형식이 잘못되었습니다."
+                                        }
                                     }
                                     """)
                     })),

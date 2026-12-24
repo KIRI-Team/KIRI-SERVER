@@ -4,16 +4,20 @@ import com.kiri.server.global.apiPayload.ApiResponse;
 import com.kiri.server.global.apiPayload.code.BaseErrorCode;
 import com.kiri.server.global.apiPayload.code.GeneralErrorCode;
 import com.kiri.server.global.apiPayload.exception.ProjectException;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -28,14 +32,21 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.sql.SQLException;
-import java.util.HashMap;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @RestControllerAdvice
 public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
 
     private static final String GLOBAL_ERROR_KEY = "global";
+    private static final String INVALID_FORMAT_MESSAGE = "올바르지 않은 형식입니다.";
+    private static final String INVALID_BODY_MESSAGE = "요청 Body 형식이 잘못되었습니다.";
+
+    // 같은 필드에 에러가 여러 개일 때 이 제약의 메시지를 먼저 남긴다
+    private static final Set<String> REQUIRED_CONSTRAINTS = Set.of("NotNull", "NotBlank", "NotEmpty");
 
     // 프로젝트에서 발생한 에러
     @ExceptionHandler(ProjectException.class)
@@ -57,16 +68,16 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Object> handleConstraintViolationException(ConstraintViolationException ex) {
         log.warn("[ConstraintViolationException] 경로/쿼리 파라미터 검증 실패: {}", ex.getMessage());
-        Map<String, String> errors = new HashMap<>();
+        FieldErrorCollector errors = new FieldErrorCollector();
         ex.getConstraintViolations().forEach(violation -> {
             String path = violation.getPropertyPath().toString();
             String field = path.substring(path.lastIndexOf('.') + 1);
-            errors.put(field, violation.getMessage());
+            errors.add(field, constraintName(violation), violation.getMessage());
         });
 
         BaseErrorCode errorCode = GeneralErrorCode.BAD_REQUEST;
         return ResponseEntity.status(errorCode.getHttpStatus())
-                .body(ApiResponse.onFailure(errorCode, errors));
+                .body(ApiResponse.onFailure(errorCode, errors.toResult()));
 
     }
 
@@ -98,19 +109,14 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         log.warn("[MethodArgumentNotValidException] @Valid 검증 실패: {}", ex.getMessage());
-        Map<String, String> errors = new HashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(error -> {
-            errors.put(error.getField(), error.getDefaultMessage());
-        });
-
-        ex.getBindingResult().getGlobalErrors().forEach(error -> {
-            errors.put(GLOBAL_ERROR_KEY, error.getDefaultMessage());
-        });
+        FieldErrorCollector errors = new FieldErrorCollector();
+        ex.getBindingResult().getFieldErrors().forEach(errors::add);
+        ex.getBindingResult().getGlobalErrors().forEach(errors::addGlobal);
 
         BaseErrorCode errorCode = GeneralErrorCode.BAD_REQUEST;
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .headers(headers)
-                .body(ApiResponse.onFailure(errorCode, errors));
+                .body(ApiResponse.onFailure(errorCode, errors.toResult()));
     }
 
     // JSON 파싱 실패
@@ -123,7 +129,7 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         BaseErrorCode errorCode = GeneralErrorCode.BAD_REQUEST;
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .headers(headers)
-                .body(ApiResponse.onFailure(errorCode, "요청 Body 형식이 잘못되었습니다."));
+                .body(ApiResponse.onFailure(errorCode, Map.of(GLOBAL_ERROR_KEY, INVALID_BODY_MESSAGE)));
     }
 
     // 쿼리 파라미터 누락
@@ -208,24 +214,22 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
 
         // 입력값 검증 실패
         log.warn("[HandlerMethodValidationException] 컨트롤러 파라미터 검증 실패: {}", ex.getMessage());
-        Map<String, String> errors = new HashMap<>();
+        FieldErrorCollector errors = new FieldErrorCollector();
         ex.getParameterValidationResults().forEach(result -> {
             if (result instanceof ParameterErrors parameterErrors) {
-                parameterErrors.getFieldErrors().forEach(error ->
-                        errors.put(error.getField(), error.getDefaultMessage()));
-                parameterErrors.getGlobalErrors().forEach(error ->
-                        errors.put(GLOBAL_ERROR_KEY, error.getDefaultMessage()));
+                parameterErrors.getFieldErrors().forEach(errors::add);
+                parameterErrors.getGlobalErrors().forEach(errors::addGlobal);
             } else {
                 String parameterName = result.getMethodParameter().getParameterName();
                 result.getResolvableErrors().forEach(error ->
-                        errors.put(parameterName, error.getDefaultMessage()));
+                        errors.add(parameterName, lastCode(error), error.getDefaultMessage()));
             }
         });
 
         BaseErrorCode errorCode = GeneralErrorCode.BAD_REQUEST;
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .headers(headers)
-                .body(ApiResponse.onFailure(errorCode, errors));
+                .body(ApiResponse.onFailure(errorCode, errors.toResult()));
     }
 
     // 오버라이드 되지 않은 나머지 ResponseEntityExceptionHandler 예외
@@ -246,6 +250,59 @@ public class GeneralExceptionAdvice extends ResponseEntityExceptionHandler {
         );
 
         return super.handleExceptionInternal(ex, response, headers, statusCode, request);
+    }
+
+    // 제약 애노테이션 이름 (NotBlank, Min 등)
+    private static String constraintName(ConstraintViolation<?> violation) {
+        return violation.getConstraintDescriptor().getAnnotation().annotationType().getSimpleName();
+    }
+
+    // 에러 코드 목록 중 가장 일반적인 코드 (Min.page, Min.java.lang.Integer, Min 중 Min)
+    private static @Nullable String lastCode(MessageSourceResolvable error) {
+        String[] codes = error.getCodes();
+        return (codes == null || codes.length == 0) ? null : codes[codes.length - 1];
+    }
+
+    // 키(필드)마다 메시지 하나만 결정적으로 고른다
+    // 필수 제약 → 메시지 순으로 비교해 입력 순서(검증기 Set 순회 순서)와 무관하게 같은 결과를 낸다
+    private static final class FieldErrorCollector {
+
+        private record Candidate(boolean required, @Nullable String message) {
+        }
+
+        private static final Comparator<Candidate> ORDER = Comparator
+                .comparing((Candidate candidate) -> !candidate.required())
+                .thenComparing(Candidate::message, Comparator.nullsLast(Comparator.naturalOrder()));
+
+        private final Map<String, Candidate> selected = new LinkedHashMap<>();
+
+        void add(FieldError error) {
+            // 타입 변환 실패 등 바인딩 실패는 Spring 기본 메시지에 Java 타입명이 들어가므로 고정 문구로 바꾼다
+            if (error.isBindingFailure()) {
+                put(error.getField(), new Candidate(false, INVALID_FORMAT_MESSAGE));
+                return;
+            }
+            add(error.getField(), error.getCode(), error.getDefaultMessage());
+        }
+
+        void addGlobal(ObjectError error) {
+            add(GLOBAL_ERROR_KEY, error.getCode(), error.getDefaultMessage());
+        }
+
+        void add(String key, @Nullable String code, @Nullable String message) {
+            boolean required = code != null && REQUIRED_CONSTRAINTS.contains(code);
+            put(key, new Candidate(required, message));
+        }
+
+        private void put(String key, Candidate candidate) {
+            selected.merge(key, candidate, (current, next) -> ORDER.compare(next, current) < 0 ? next : current);
+        }
+
+        Map<String, String> toResult() {
+            Map<String, String> result = new LinkedHashMap<>();
+            selected.forEach((key, candidate) -> result.put(key, candidate.message()));
+            return result;
+        }
     }
 
     // DB 상세정보 노출 없이 원인 예외가 어떤 종류인지만

@@ -7,7 +7,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -127,7 +131,120 @@ class GeneralExceptionAdviceTest {
                         .content("{invalid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("COMMON400_1"))
-                .andExpect(jsonPath("$.result").value("요청 Body 형식이 잘못되었습니다."));
+                .andExpect(jsonPath("$.result.global").value("요청 Body 형식이 잘못되었습니다."));
+    }
+
+    @Test
+    @DisplayName("Body가 비어 있으면 result의 global 키에 안내 메시지를 담는다.")
+    void httpMessageNotReadable_emptyBody() throws Exception {
+        mockMvc.perform(post("/test/valid")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.global").value("요청 Body 형식이 잘못되었습니다."));
+    }
+
+    @Test
+    @DisplayName("쿼리 DTO의 enum 변환 실패 시 Java 타입명 없이 고정 문구를 필드명 키로 담는다.")
+    void typeMismatch_queryDto_enum() throws Exception {
+        assertNoJavaTypeName(mockMvc.perform(get("/test/condition")
+                        .param("category", "SPORTS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.category").value("올바르지 않은 형식입니다.")));
+    }
+
+    @Test
+    @DisplayName("쿼리 DTO의 숫자 변환 실패 시 Java 타입명 없이 고정 문구를 담는다.")
+    void typeMismatch_queryDto_number() throws Exception {
+        assertNoJavaTypeName(mockMvc.perform(get("/test/condition")
+                        .param("year", "abcd"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.year").value("올바르지 않은 형식입니다.")));
+    }
+
+    @Test
+    @DisplayName("쿼리 DTO의 날짜 변환 실패 시 Java 타입명 없이 고정 문구를 담는다.")
+    void typeMismatch_queryDto_date() throws Exception {
+        assertNoJavaTypeName(mockMvc.perform(get("/test/condition")
+                        .param("year", "2026")
+                        .param("date", "2026-13-45"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.date").value("올바르지 않은 형식입니다.")));
+    }
+
+    @Test
+    @DisplayName("@Valid 없는 쿼리 DTO도 변환 실패 필드마다 고정 문구를 담는다.")
+    void typeMismatch_queryDto_withoutValid() throws Exception {
+        assertNoJavaTypeName(mockMvc.perform(get("/test/condition/no-valid")
+                        .param("year", "abcd")
+                        .param("category", "SPORTS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.year").value("올바르지 않은 형식입니다."))
+                .andExpect(jsonPath("$.result.category").value("올바르지 않은 형식입니다.")));
+    }
+
+    @Test
+    @DisplayName("메서드 검증 대상 컨트롤러의 쿼리 DTO 변환 실패도 Java 타입명을 노출하지 않는다.")
+    void typeMismatch_queryDto_methodValidation() throws Exception {
+        assertNoJavaTypeName(mockMvc.perform(get("/test/condition/method-validation")
+                        .param("page", "1")
+                        .param("category", "SPORTS"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result.category").value("올바르지 않은 형식입니다.")));
+    }
+
+    @Test
+    @DisplayName("같은 필드에 제약 위반이 여러 개면 필수 제약 메시지 하나만 담는다 (@RequestBody).")
+    void multipleViolations_requestBody() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/test/nickname")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nickname\":\" \"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                    .andExpect(jsonPath("$.result.nickname").value("닉네임은 필수입니다."));
+        }
+    }
+
+    @Test
+    @DisplayName("필수 제약 위반이 없으면 메시지 순으로 항상 같은 메시지 하나만 담는다.")
+    void multipleViolations_withoutRequired() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(post("/test/nickname")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"nickname\":\"!\"}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.result.nickname").value("닉네임은 2~12자로 입력해주세요."));
+        }
+    }
+
+    @Test
+    @DisplayName("같은 파라미터에 제약 위반이 여러 개면 필수 제약 메시지 하나만 담는다 (메서드 검증).")
+    void multipleViolations_handlerMethodValidation() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(get("/test/nickname-param")
+                            .param("nickname", " "))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                    .andExpect(jsonPath("$.result.nickname").value("닉네임은 필수입니다."));
+        }
+    }
+
+    @Test
+    @DisplayName("같은 파라미터에 제약 위반이 여러 개면 필수 제약 메시지 하나만 담는다 (@Validated).")
+    void multipleViolations_constraintViolation() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            mockMvc.perform(get("/test/validated-nickname")
+                            .param("nickname", " "))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                    .andExpect(jsonPath("$.result.nickname").value("닉네임은 필수입니다."));
+        }
     }
 
     @Test
@@ -139,12 +256,13 @@ class GeneralExceptionAdviceTest {
     }
 
     @Test
-    @DisplayName("파라미터 타입이 맞지 않으면 400으로 응답한다.")
+    @DisplayName("단독 파라미터 타입이 맞지 않으면 result 없이 400으로 응답한다.")
     void typeMismatch() throws Exception {
-        mockMvc.perform(get("/test/param")
+        assertNoJavaTypeName(mockMvc.perform(get("/test/param")
                         .param("page", "abc"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("COMMON400_1"));
+                .andExpect(jsonPath("$.code").value("COMMON400_1"))
+                .andExpect(jsonPath("$.result").doesNotExist()));
     }
 
     @Test
@@ -196,5 +314,10 @@ class GeneralExceptionAdviceTest {
         mockMvc.perform(get("/test/unexpected"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("COMMON500_1"));
+    }
+
+    private static void assertNoJavaTypeName(ResultActions actions) throws Exception {
+        String body = actions.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain("java.", "com.kiri", "Failed to convert", "ExceptionTestController");
     }
 }

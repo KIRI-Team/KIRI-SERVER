@@ -165,7 +165,7 @@ public interface QuestionControllerDocs {
                     ## 동작 방식
                     1. 요청 값을 검증합니다. 실패하면 400(COMMON400_1)을 반환합니다.
                        - answer 검증 실패: result에 { "answer": "에러 메시지" } 형태로 담깁니다.
-                       - Body 형식 오류: result에 "요청 Body 형식이 잘못되었습니다."가 담깁니다.
+                       - Body 형식 오류: result에 { "global": "요청 Body 형식이 잘못되었습니다." } 형태로 담깁니다.
                        - questionId 타입 오류: result는 null입니다.
                     2. 질문이 없거나 내 가족에게 배정된 질문이 아니면 404(QUESTION404_2)를 반환합니다.
                     3. 오늘 배정된 질문이 아니면 400(QUESTION400_1)을 반환합니다.
@@ -225,7 +225,9 @@ public interface QuestionControllerDocs {
                                               "isSuccess": false,
                                               "code": "COMMON400_1",
                                               "message": "잘못된 요청입니다.",
-                                              "result": "요청 Body 형식이 잘못되었습니다."
+                                              "result": {
+                                                "global": "요청 Body 형식이 잘못되었습니다."
+                                              }
                                             }
                                             """),
                                     @ExampleObject(name = "questionId 타입 오류", description = "path의 questionId가 숫자가 아닌 경우 (예: /questions/abc/answers/me)", value = """
