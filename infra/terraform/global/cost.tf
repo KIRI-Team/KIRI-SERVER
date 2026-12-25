@@ -95,3 +95,10 @@ resource "aws_ce_anomaly_subscription" "discord" {
     aws_sns_topic_subscription.cost_alert,
   ]
 }
+
+resource "aws_ce_cost_allocation_tag" "this" {
+  for_each = toset(["Project", "Environment"])
+
+  tag_key = each.value
+  status  = "Active"
+}
