@@ -101,7 +101,7 @@ resource "aws_ce_anomaly_subscription" "team" {
 resource "aws_ce_anomaly_subscription" "discord" {
   name             = "kiri-anomaly-alert-discord"
   frequency        = "IMMEDIATE"
-  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+  monitor_arn_list = [aws_ce_anomaly_monitor.kiri.arn]
 
   subscriber {
     type    = "SNS"
