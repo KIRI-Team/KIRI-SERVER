@@ -9,6 +9,13 @@ resource "aws_budgets_budget" "monthly" {
     include_credit = false
   }
 
+  # 같은 계정의 다른 프로젝트 비용을 빼고 Project=kiri 태그가 붙은 비용만 본다.
+  # 공인 IPv4처럼 태그가 붙지 않는 비용은 빠진다.
+  cost_filter {
+    name   = "TagKeyValue"
+    values = ["user:Project$kiri"]
+  }
+
   notification {
     comparison_operator        = "GREATER_THAN"
     threshold                  = 50
@@ -50,10 +57,29 @@ resource "aws_ce_anomaly_monitor" "services" {
   monitor_dimension = "SERVICE"
 }
 
+# 계정 전체가 아니라 Project=kiri 태그 비용의 이상만 알린다.
+resource "aws_ce_anomaly_monitor" "kiri" {
+  name         = "kiri-project-monitor"
+  monitor_type = "CUSTOM"
+
+  monitor_specification = jsonencode({
+    And            = null
+    CostCategories = null
+    Dimensions     = null
+    Not            = null
+    Or             = null
+    Tags = {
+      Key          = "Project"
+      MatchOptions = null
+      Values       = ["kiri"]
+    }
+  })
+}
+
 resource "aws_ce_anomaly_subscription" "team" {
   name             = "kiri-anomaly-alert"
   frequency        = "DAILY"
-  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+  monitor_arn_list = [aws_ce_anomaly_monitor.kiri.arn]
 
   dynamic "subscriber" {
     for_each = var.alert_emails
@@ -75,7 +101,7 @@ resource "aws_ce_anomaly_subscription" "team" {
 resource "aws_ce_anomaly_subscription" "discord" {
   name             = "kiri-anomaly-alert-discord"
   frequency        = "IMMEDIATE"
-  monitor_arn_list = [aws_ce_anomaly_monitor.services.arn]
+  monitor_arn_list = [aws_ce_anomaly_monitor.kiri.arn]
 
   subscriber {
     type    = "SNS"
